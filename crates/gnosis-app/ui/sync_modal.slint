@@ -14,6 +14,8 @@ export component SyncModal inherits Rectangle {
     in property <string> room_code: "";
     in property <string> status_message: "Pronto para conectar.";
     in property <[PeerData]> peers: [];
+    in property <image> qr_image;
+    in property <bool> has_qr: false;
 
     callback join_room_requested(string);
     callback generate_code_requested();
@@ -30,8 +32,8 @@ export component SyncModal inherits Rectangle {
     }
 
     Rectangle {
-        width: 520px;
-        height: 430px;
+        width: Math.min(540px, parent.width - 24px);
+        height: Math.min(540px, parent.height - 24px);
         background: Theme.sidebar_bg;
         border-radius: 10px;
         border-width: 1px;
@@ -183,6 +185,65 @@ export component SyncModal inherits Rectangle {
                                     root.join_room_requested(input_code.text);
                                 }
                             }
+                        }
+                    }
+                }
+            }
+
+            // Seção de Exibição do QR Code Vetorial para Pareamento Móvel
+            if (root.has_qr): Rectangle {
+                height: 136px;
+                background: Theme.background;
+                border-radius: 8px;
+                border-width: 1px;
+                border-color: Theme.border;
+
+                HorizontalLayout {
+                    padding: 8px;
+                    spacing: 14px;
+                    alignment: center;
+
+                    // Container com fundo branco de alto contraste para leitura perfeita por câmera
+                    Rectangle {
+                        width: 120px;
+                        height: 120px;
+                        background: #ffffff;
+                        border-radius: 6px;
+                        clip: true;
+
+                        Image {
+                            width: 112px;
+                            height: 112px;
+                            source: root.qr_image;
+                            image-fit: contain;
+                        }
+                    }
+
+                    // Detalhes e Instruções de Pareamento P2P Móvel
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 4px;
+
+                        Text {
+                            text: "📱 Pareamento Instantâneo";
+                            color: Theme.text_primary;
+                            font-size: 13px;
+                            font-weight: 700;
+                        }
+
+                        Text {
+                            text: "Aponte a câmera do aplicativo mobile ou leia este QR Code no smartphone para sincronização P2P direta via WiFi ou WebRTC.";
+                            color: Theme.text_muted;
+                            font-size: 11px;
+                            wrap: word-wrap;
+                        }
+
+                        Text {
+                            text: "Chaves E2EE geradas localmente • Zero nuvem centralizada.";
+                            color: Theme.accent;
+                            font-size: 10px;
+                            font-weight: 600;
                         }
                     }
                 }

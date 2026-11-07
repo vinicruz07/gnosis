@@ -89,6 +89,8 @@ export component AppWindow inherits Window {
     in property <string> sync_modal_room_code: "";
     in property <string> sync_modal_status: "Pronto para conectar.";
     in property <[PeerData]> sync_modal_peers: [];
+    in property <image> sync_modal_qr_image;
+    in property <bool> sync_modal_has_qr: false;
 
     // Propriedades do Seletor de Emojis e Stickers
     in property <bool> sticker_picker_open: false;
@@ -799,6 +801,8 @@ export component AppWindow inherits Window {
         room_code: root.sync_modal_room_code;
         status_message: root.sync_modal_status;
         peers: root.sync_modal_peers;
+        qr_image: root.sync_modal_qr_image;
+        has_qr: root.sync_modal_has_qr;
 
         join_room_requested(code) => { root.sync_join_room(code); }
         generate_code_requested => { root.sync_generate_code(); }

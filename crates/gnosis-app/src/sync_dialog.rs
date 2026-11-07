@@ -1,6 +1,7 @@
 //! Controlador do diálogo de sincronização e salas compartilhadas E2EE.
 
 use gnosis_sync::crypto::{generate_pairing_code, normalize_pairing_code, RoomSecurity};
+use gnosis_sync::qrcode::QrCode;
 use serde::{Deserialize, Serialize};
 
 /// Informações sobre um colaborador conectado na sala em tempo real.
@@ -24,6 +25,7 @@ pub struct SyncDialogController {
     pub security: Option<RoomSecurity>,
     pub peers: Vec<ConnectedPeerInfo>,
     pub status_message: String,
+    pub qr_code: Option<QrCode>,
 }
 
 impl Default for SyncDialogController {
@@ -44,6 +46,7 @@ impl SyncDialogController {
             security: None,
             peers: Vec::new(),
             status_message: "Pronto para conectar ou criar sala segura.".to_string(),
+            qr_code: None,
         }
     }
 
@@ -57,10 +60,11 @@ impl SyncDialogController {
         self.is_open = false;
     }
 
-    /// Gera um novo código aleatório no padrão amigável `GNO-XXXX-XXXX`.
+    /// Gera um novo código aleatório no padrão amigável `GNO-XXXX-XXXX` e produz o QR Code correspondente.
     pub fn generate_room_code(&mut self) -> String {
         let code = generate_pairing_code();
         self.input_room_code = code.clone();
+        self.qr_code = QrCode::encode_text(&code).ok();
         code
     }
 
@@ -70,7 +74,7 @@ impl SyncDialogController {
     }
 
     /// Conecta o usuário a uma sala com base no código fornecido.
-    /// Valida o formato e deriva a chave simétrica de 256 bits com Argon2id.
+    /// Valida o formato, deriva a chave simétrica de 256 bits com Argon2id e gera o QR Code.
     pub fn join_room(&mut self, code: &str, user_name: &str) -> Result<String, String> {
         let normalized = normalize_pairing_code(code);
         if !normalized.starts_with("GNO") || normalized.len() < 7 {
@@ -82,6 +86,7 @@ impl SyncDialogController {
         self.security = Some(security);
         self.current_room_code = Some(code.trim().to_string());
         self.is_connected = true;
+        self.qr_code = QrCode::encode_text(&normalized).ok();
         self.user_display_name = if user_name.trim().is_empty() {
             "Você".to_string()
         } else {
@@ -100,6 +105,36 @@ impl SyncDialogController {
 
         self.status_message = format!("Conectado à sala {} com criptografia E2EE ativa.", normalized);
         Ok(normalized)
+    }
+
+    /// Converte o QR Code atual para imagem renderizável no Slint UI.
+    pub fn create_qr_image(&self) -> Option<slint::Image> {
+        let qr = self.qr_code.as_ref()?;
+        let (w, h, raw) = qr.to_rgba8(6, 2);
+        let mut pixel_buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(w, h);
+        let pixels = pixel_buffer.make_mut_slice();
+
+        for (i, p) in pixels.iter_mut().enumerate() {
+            let base = i * 4;
+            if base + 3 < raw.len() {
+                p.r = raw[base];
+                p.g = raw[base + 1];
+                p.b = raw[base + 2];
+                p.a = raw[base + 3];
+            }
+        }
+
+        Some(slint::Image::from_rgba8(pixel_buffer))
+    }
+
+    /// Retorna o SVG do QR Code se disponível.
+    pub fn get_qr_svg(&self) -> Option<String> {
+        self.qr_code.as_ref().map(|qr| qr.to_svg(8, 2))
+    }
+
+    /// Retorna a versão ASCII do QR Code para logs ou terminais.
+    pub fn get_qr_ascii(&self) -> Option<String> {
+        self.qr_code.as_ref().map(|qr| qr.to_ascii())
     }
 
     /// Desconecta da sala atual e limpa a lista de participantes.
@@ -158,5 +193,21 @@ mod tests {
         let res = ctrl.join_room("CODIGO_INVALIDO", "Bob");
         assert!(res.is_err());
         assert!(!ctrl.is_connected);
+    }
+
+    #[test]
+    fn test_sync_dialog_qr_code_generation() {
+        let mut ctrl = SyncDialogController::new();
+        assert!(ctrl.qr_code.is_none());
+
+        let code = ctrl.generate_room_code();
+        assert!(ctrl.qr_code.is_some());
+
+        let svg = ctrl.get_qr_svg();
+        assert!(svg.is_some());
+        assert!(svg.as_ref().unwrap_or(&"".to_string()).contains("<svg"));
+
+        let img = ctrl.create_qr_image();
+        assert!(img.is_some());
     }
 }

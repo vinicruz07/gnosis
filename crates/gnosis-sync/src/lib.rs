@@ -14,6 +14,7 @@ pub mod crdt;
 pub mod crypto;
 pub mod error;
 pub mod merkle;
+pub mod qrcode;
 pub mod transport;
 
 pub use crdt::{CollaborativeDoc, PeerCursor};
@@ -23,6 +24,7 @@ pub use crypto::{
 };
 pub use error::{Result, SyncError};
 pub use merkle::{compute_hash, MerkleNode, VaultDiff, VaultMerkleTree};
+pub use qrcode::QrCode;
 pub use transport::{
     ByosStore, DirectoryByosStore, HybridRoomSynchronizer, MemoryByosStore, SyncMessage,
 };

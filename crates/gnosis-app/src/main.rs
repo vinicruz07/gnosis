@@ -2181,9 +2181,14 @@ fn main() {
         app.on_sync_generate_code(move || {
             if let Ok(mut sc) = sync_arc.lock() {
                 let code = sc.generate_code();
+                let qr_img = sc.create_qr_image();
                 if let Some(w) = app_weak.upgrade() {
                     w.set_sync_modal_room_code(code.as_str().into());
-                    w.set_sync_modal_status("Novo código gerado. Compartilhe com seus colaboradores.".into());
+                    if let Some(img) = qr_img {
+                        w.set_sync_modal_qr_image(img);
+                        w.set_sync_modal_has_qr(true);
+                    }
+                    w.set_sync_modal_status("Novo código e QR Code gerados. Aponte a câmera mobile ou compartilhe o código.".into());
                 }
             }
         });
@@ -2198,9 +2203,14 @@ fn main() {
                 match sc.join_room(code.as_str(), "Você") {
                     Ok(room_code) => {
                         let peers = to_slint_peers(&sc.peers);
+                        let qr_img = sc.create_qr_image();
                         if let Some(w) = app_weak.upgrade() {
                             w.set_sync_modal_connected(true);
                             w.set_sync_modal_room_code(room_code.as_str().into());
+                            if let Some(img) = qr_img {
+                                w.set_sync_modal_qr_image(img);
+                                w.set_sync_modal_has_qr(true);
+                            }
                             w.set_sync_modal_status(format!("Conectado à sala {} com criptografia ChaCha20-Poly1305 E2EE.", room_code).into());
                             w.set_sync_modal_peers(ModelRc::new(VecModel::from(peers)));
                             w.set_sync_status(format!("P2P Conectado ({})", room_code).into());
@@ -2227,6 +2237,7 @@ fn main() {
                 let peers = to_slint_peers(&sc.peers);
                 if let Some(w) = app_weak.upgrade() {
                     w.set_sync_modal_connected(false);
+                    w.set_sync_modal_has_qr(false);
                     w.set_sync_modal_status("Desconectado da sala P2P. Modo local ativo.".into());
                     w.set_sync_modal_peers(ModelRc::new(VecModel::from(peers)));
                     w.set_sync_status("Sincronizado (Local)".into());
