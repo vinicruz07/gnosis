@@ -11,11 +11,13 @@
 #![deny(clippy::panic)]
 
 pub mod canvas_view;
+pub mod document_editor;
 pub mod editor;
 pub mod fuzzy;
 pub mod graph_view;
 pub mod grimoire;
 pub mod quick_switcher;
+pub mod runtime;
 pub mod settings;
 pub mod state;
 pub mod sticker_picker;
