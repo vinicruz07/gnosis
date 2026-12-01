@@ -1400,14 +1400,109 @@ std::string resolve_requested_renderer(int argc, char* argv[], const gnosis::Gno
     return std::string(engine.renderer_preference());
 }
 
+bool test_renderer_texture_support(SDL_Renderer* renderer) {
+    if (!renderer) {
+        return false;
+    }
+
+    constexpr int kTexSize = 512;
+    std::vector<uint8_t> pixels(kTexSize * kTexSize * 4, 0);
+    for (int y = 0; y < kTexSize; ++y) {
+        for (int x = 0; x < kTexSize / 2; ++x) {
+            const size_t idx = static_cast<size_t>((y * kTexSize + x) * 4);
+            pixels[idx + 0] = 255;
+            pixels[idx + 1] = 0;
+            pixels[idx + 2] = 0;
+            pixels[idx + 3] = 255;
+        }
+    }
+
+    SDL_Surface* surf = SDL_CreateSurfaceFrom(kTexSize, kTexSize, SDL_PIXELFORMAT_RGBA32, pixels.data(), kTexSize * 4);
+    if (!surf) {
+        return false;
+    }
+
+    SDL_Texture* tex = SDL_CreateTextureFromSurface(renderer, surf);
+    SDL_DestroySurface(surf);
+    if (!tex) {
+        return false;
+    }
+
+    if (!SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND_PREMULTIPLIED) &&
+        !SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND)) {
+        SDL_DestroyTexture(tex);
+        return false;
+    }
+
+    SDL_SetRenderTarget(renderer, nullptr);
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderClear(renderer);
+
+    const SDL_FColor white{1.0f, 1.0f, 1.0f, 1.0f};
+    const SDL_Vertex verts[4] = {
+        {{0.0f, 0.0f}, white, {0.0f, 0.0f}},
+        {{64.0f, 0.0f}, white, {1.0f, 0.0f}},
+        {{64.0f, 64.0f}, white, {1.0f, 1.0f}},
+        {{0.0f, 64.0f}, white, {0.0f, 1.0f}},
+    };
+    const int indices[6] = {0, 1, 2, 0, 2, 3};
+    if (!SDL_RenderGeometry(renderer, tex, verts, 4, indices, 6)) {
+        SDL_DestroyTexture(tex);
+        return false;
+    }
+    SDL_FlushRenderer(renderer);
+
+    const SDL_Rect sample_rect{0, 0, 64, 64};
+    SDL_Surface* readback = SDL_RenderReadPixels(renderer, &sample_rect);
+    SDL_DestroyTexture(tex);
+
+    if (!readback) {
+        return false;
+    }
+    if (readback->format != SDL_PIXELFORMAT_RGBA32) {
+        SDL_Surface* conv = SDL_ConvertSurface(readback, SDL_PIXELFORMAT_RGBA32);
+        SDL_DestroySurface(readback);
+        readback = conv;
+        if (!readback) {
+            return false;
+        }
+    }
+    const auto* px = static_cast<const uint8_t*>(readback->pixels);
+    const size_t pitch = static_cast<size_t>(readback->pitch);
+    const uint8_t* left_px = px + 16 * pitch + 16 * 4;
+    const uint8_t* right_px = px + 16 * pitch + 48 * 4;
+    const bool left_red = (left_px[0] > 200 && left_px[1] < 32 && left_px[2] < 32);
+    const bool right_black = (right_px[0] < 32 && right_px[1] < 32 && right_px[2] < 32);
+    std::cerr << "[Gnosis] Smoke test (" << (SDL_GetRendererName(renderer) ? SDL_GetRendererName(renderer) : "?")
+              << "): left=(" << int(left_px[0]) << "," << int(left_px[1]) << "," << int(left_px[2]) << ")"
+              << " right=(" << int(right_px[0]) << "," << int(right_px[1]) << "," << int(right_px[2]) << ")\n";
+    SDL_DestroySurface(readback);
+    return left_red && right_black;
+}
+
 SDL_Renderer* create_resilient_renderer(SDL_Window* window, const std::string& pref) {
     if (pref == "software") {
         return SDL_CreateRenderer(window, "software");
     }
     SDL_Renderer* renderer = SDL_CreateRenderer(window, nullptr);
-    if (!renderer && pref != "gpu") {
-        std::cerr << "[Gnosis] GPU indisponivel, ativando fallback Software (CPU)...\n";
-        renderer = SDL_CreateRenderer(window, "software");
+    if (pref == "gpu") {
+        return renderer;
+    }
+    if (!renderer || !test_renderer_texture_support(renderer)) {
+        const char* failed_drv = renderer ? SDL_GetRendererName(renderer) : "none";
+        std::cerr << "[Gnosis] Backend GPU (" << (failed_drv ? failed_drv : "none")
+                  << ") falhou no teste de textura RGBA32; tentando OpenGL...\n";
+        if (renderer) {
+            SDL_DestroyRenderer(renderer);
+        }
+        renderer = SDL_CreateRenderer(window, "opengl");
+        if (!renderer || !test_renderer_texture_support(renderer)) {
+            std::cerr << "[Gnosis] OpenGL indisponivel ou falhou no teste de textura; ativando fallback Software (CPU)...\n";
+            if (renderer) {
+                SDL_DestroyRenderer(renderer);
+            }
+            renderer = SDL_CreateRenderer(window, "software");
+        }
     }
     return renderer;
 }
@@ -1494,11 +1589,23 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
+    int initial_w = 1280;
+    int initial_h = 800;
+    SDL_Rect usable_bounds{};
+    if (const SDL_DisplayID primary_display = SDL_GetPrimaryDisplay()) {
+        if (SDL_GetDisplayUsableBounds(primary_display, &usable_bounds)) {
+            if (usable_bounds.w > 0 && usable_bounds.h > 0) {
+                initial_w = std::min(initial_w, std::max(640, usable_bounds.w - 32));
+                initial_h = std::min(initial_h, std::max(480, usable_bounds.h - 48));
+            }
+        }
+    }
+
     const std::string window_title = "Gnosis — " + vault_name;
     SDL_Window* window = SDL_CreateWindow(
         window_title.c_str(),
-        1280,
-        800,
+        initial_w,
+        initial_h,
         SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY
     );
     if (!window) {
@@ -1561,6 +1668,7 @@ int main(int argc, char* argv[]) {
             }
             if (event.type == SDL_EVENT_WINDOW_RESIZED && shell) {
                 SDL_GetWindowSizeInPixels(window, &win_w, &win_h);
+                context->SetDimensions(Rml::Vector2i(win_w, win_h));
                 shell->update_responsive_layout(win_w);
             }
             if ((event.type == SDL_EVENT_FINGER_DOWN || event.type == SDL_EVENT_FINGER_MOTION || event.type == SDL_EVENT_FINGER_UP) && shell) {

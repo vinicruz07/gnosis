@@ -6,10 +6,8 @@
 
 RenderInterface_SDL::RenderInterface_SDL(SDL_Renderer* renderer) : renderer(renderer)
 {
-    blend_mode = SDL_ComposeCustomBlendMode(
-        SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD,
-        SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD
-    );
+    // SDL_BLENDMODE_BLEND_PREMULTIPLIED tem suporte nativo no renderer software e em backends GPU legados.
+    blend_mode = SDL_BLENDMODE_BLEND_PREMULTIPLIED;
 }
 
 void RenderInterface_SDL::BeginFrame()
@@ -154,8 +152,12 @@ Rml::TextureHandle RenderInterface_SDL::GenerateTexture(Rml::Span<const Rml::byt
         return {};
 
     SDL_Texture* texture = SDL_CreateTextureFromSurface(renderer, surface);
-    if (texture)
-        SDL_SetTextureBlendMode(texture, blend_mode);
+    if (!texture) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "GenerateTexture failed (%dx%d): %s",
+                     source_dimensions.x, source_dimensions.y, SDL_GetError());
+    } else if (!SDL_SetTextureBlendMode(texture, blend_mode)) {
+        SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+    }
 
     SDL_DestroySurface(surface);
     return reinterpret_cast<Rml::TextureHandle>(texture);

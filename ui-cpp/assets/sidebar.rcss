@@ -68,12 +68,14 @@
 }
 
 .tree-item {
-    display: block;
-    height: 28px;
-    line-height: 28px;
-    padding: 0 8px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    min-height: 28px;
+    padding: 3px 8px;
     border-radius: 5px;
     font-size: 13px;
+    line-height: 1.35;
     white-space: nowrap;
     overflow: hidden;
     flex-shrink: 0;
