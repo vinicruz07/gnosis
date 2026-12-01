@@ -561,11 +561,14 @@ impl GnosisEngine {
             idx += 1;
         };
 
-        let empty_canvas = "{\n  \"nodes\": [],\n  \"edges\": []\n}\n";
+        let starter_canvas = CanvasViewController::with_default_demo()
+            .canvas_data
+            .to_json_pretty()
+            .unwrap_or_else(|_| "{\n  \"nodes\": [],\n  \"edges\": []\n}\n".to_string());
         if self.grimoire_mgr.active_grimoire().is_some() {
             let _ = self
                 .grimoire_mgr
-                .create_membrane_in_active(&candidate, empty_canvas);
+                .create_membrane_in_active(&candidate, &starter_canvas);
             self.refresh_file_tree();
         } else {
             let mut paths: Vec<String> = existing;

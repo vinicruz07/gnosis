@@ -349,6 +349,7 @@ impl CanvasViewController {
     /// Processa mouse down na Membrana: se atingir um cartão, prepara para arrastá-lo; senão, para pan.
     pub fn handle_pointer_down(&mut self, mouse_x: f32, mouse_y: f32) -> Option<String> {
         let node_id = self.find_node_at(mouse_x, mouse_y);
+        self.selected_node_id = node_id.clone();
         self.dragging_node_id = node_id.clone();
         node_id
     }

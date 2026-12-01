@@ -1625,7 +1625,28 @@ int main(int argc, char* argv[]) {
                         continue;
                     }
                 }
-                if (shell->any_modal_open() || shell->is_membrane_edit_open()) {
+                if (shell->is_membrane_edit_open()) {
+                    if (event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER) {
+                        if (auto* inp = doc->GetElementById("membrane-edit-input")) {
+                            const Rml::String val = inp->GetAttribute<Rml::String>("value", "");
+                            engine->canvas_update_selected_text(val);
+                        }
+                        if (auto* bar = doc->GetElementById("membrane-edit-bar")) {
+                            bar->SetClass("open", false);
+                        }
+                        shell->mark_viewport_dirty();
+                        continue;
+                    }
+                    if (event.key.key == SDLK_ESCAPE) {
+                        if (auto* bar = doc->GetElementById("membrane-edit-bar")) {
+                            bar->SetClass("open", false);
+                        }
+                        continue;
+                    }
+                    RmlSDL::InputEventHandler(context, window, event);
+                    continue;
+                }
+                if (shell->any_modal_open()) {
                     RmlSDL::InputEventHandler(context, window, event);
                     continue;
                 }
