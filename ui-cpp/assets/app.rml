@@ -169,49 +169,57 @@
                 <span id="btn-set-tab-3" class="hud-btn surface text-secondary">Desempenho</span>
             </div>
             <div class="settings-body">
-                <div class="setting-row">
-                    <span class="text-secondary">Tamanho da Fonte</span>
-                    <div class="setting-ctrl">
-                        <span id="btn-set-font-minus" class="hud-btn surface">-</span>
-                        <span id="set-font-val" class="accent">15</span>
-                        <span id="btn-set-font-plus" class="hud-btn surface">+</span>
+                <div id="set-sec-0" class="settings-section">
+                    <div class="setting-row">
+                        <span class="text-secondary">Confirmar Exclusao</span>
+                        <span id="btn-set-confirm-del" class="hud-btn surface accent">Ativada</span>
+                    </div>
+                    <div class="setting-row">
+                        <span class="text-muted">Versao</span>
+                        <span id="set-version" class="text-muted">0.1.0</span>
                     </div>
                 </div>
-                <div class="setting-row">
-                    <span class="text-secondary">Largura do Tab</span>
-                    <div class="setting-ctrl">
-                        <span id="btn-set-tab-minus" class="hud-btn surface">-</span>
-                        <span id="set-tab-val" class="accent">4</span>
-                        <span id="btn-set-tab-plus" class="hud-btn surface">+</span>
+                <div id="set-sec-1" class="settings-section">
+                    <div class="setting-row">
+                        <span class="text-secondary">Tamanho da Fonte</span>
+                        <div class="setting-ctrl">
+                            <span id="btn-set-font-minus" class="hud-btn surface">-</span>
+                            <span id="set-font-val" class="accent">15</span>
+                            <span id="btn-set-font-plus" class="hud-btn surface">+</span>
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <span class="text-secondary">Largura do Tab</span>
+                        <div class="setting-ctrl">
+                            <span id="btn-set-tab-minus" class="hud-btn surface">-</span>
+                            <span id="set-tab-val" class="accent">4</span>
+                            <span id="btn-set-tab-plus" class="hud-btn surface">+</span>
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <span class="text-secondary">Quebra de Linha</span>
+                        <span id="btn-set-wrap" class="hud-btn surface accent">Ativada</span>
+                    </div>
+                    <div class="setting-row">
+                        <span class="text-secondary">Live Preview Padrao</span>
+                        <span id="btn-set-live" class="hud-btn surface accent">Ativado</span>
                     </div>
                 </div>
-                <div class="setting-row">
-                    <span class="text-secondary">Quebra de Linha</span>
-                    <span id="btn-set-wrap" class="hud-btn surface accent">Ativada</span>
+                <div id="set-sec-2" class="settings-section">
+                    <div class="setting-row">
+                        <span class="text-secondary">Tema Ativo</span>
+                        <span id="btn-set-theme" class="hud-btn surface accent">Abyss</span>
+                    </div>
+                    <div class="setting-row">
+                        <span class="text-secondary">Modo Compacto (Mobile)</span>
+                        <span id="btn-set-compact" class="hud-btn surface text-secondary">Desativado</span>
+                    </div>
                 </div>
-                <div class="setting-row">
-                    <span class="text-secondary">Live Preview Padrao</span>
-                    <span id="btn-set-live" class="hud-btn surface accent">Ativado</span>
-                </div>
-                <div class="setting-row">
-                    <span class="text-secondary">Modo Compacto (Mobile)</span>
-                    <span id="btn-set-compact" class="hud-btn surface text-secondary">Desativado</span>
-                </div>
-                <div class="setting-row">
-                    <span class="text-secondary">Confirmar Exclusao</span>
-                    <span id="btn-set-confirm-del" class="hud-btn surface accent">Ativada</span>
-                </div>
-                <div class="setting-row">
-                    <span class="text-secondary">Tema Ativo</span>
-                    <span id="btn-set-theme" class="hud-btn surface accent">Abyss</span>
-                </div>
-                <div class="setting-row">
-                    <span class="text-secondary">Motor Grafico</span>
-                    <span id="btn-set-renderer" class="hud-btn surface text-secondary">auto</span>
-                </div>
-                <div class="setting-row">
-                    <span class="text-muted">Versao</span>
-                    <span id="set-version" class="text-muted">0.1.0</span>
+                <div id="set-sec-3" class="settings-section">
+                    <div class="setting-row">
+                        <span class="text-secondary">Motor Grafico</span>
+                        <span id="btn-set-renderer" class="hud-btn surface text-secondary">auto</span>
+                    </div>
                 </div>
             </div>
         </div>

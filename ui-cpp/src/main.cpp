@@ -641,6 +641,28 @@ private:
         bind_click("app-root", [this](Rml::Event&) {
             close_context_menu();
         });
+        if (doc_) {
+            if (auto* ft = doc_->GetElementById("file-tree-container")) {
+                auto rclick_empty = std::make_unique<LambdaListener>([this](Rml::Event& ev) {
+                    const int button = ev.GetParameter<int>("button", 0);
+                    if (button == 1) {
+                        ev.StopPropagation();
+                        const float mx = ev.GetParameter<float>("mouse_x", 0.0f);
+                        const float my = ev.GetParameter<float>("mouse_y", 0.0f);
+                        open_context_menu(mx, my, "", "", "");
+                    }
+                });
+                ft->AddEventListener(Rml::EventId::Mousedown, rclick_empty.get());
+                static_listeners_.push_back(std::move(rclick_empty));
+            }
+            for (const char* mid : {"confirm-delete-modal", "quick-modal", "settings-modal", "grimoire-modal", "sticker-modal", "sync-modal"}) {
+                bind_click(mid, [this](Rml::Event& ev) {
+                    if (ev.GetTargetElement() == ev.GetCurrentElement()) {
+                        close_all_modals();
+                    }
+                });
+            }
+        }
 
         // Acoes do Menu de Contexto
         bind_click("ctx-new-note", [this](Rml::Event& ev) {
@@ -877,6 +899,7 @@ public:
         engine_.sticker_modal_close();
         engine_.sync_close();
         close_confirm_delete();
+        close_context_menu();
         close_mobile_drawer();
         refresh_quick_modal();
         refresh_settings_modal();
@@ -1002,8 +1025,12 @@ private:
         ctx_target_name_ = name;
         ctx_folder_prefix_ = folder_prefix;
 
+        if (auto* del_el = doc_->GetElementById("ctx-delete")) {
+            del_el->SetProperty("display", path.empty() ? "none" : "flex");
+        }
         if (auto* menu = doc_->GetElementById("context-menu")) {
-            const float x = std::max(8.0f, mx);
+            const float max_x = std::max(8.0f, static_cast<float>(last_win_w_) - 232.0f);
+            const float x = std::clamp(mx, 8.0f, max_x);
             const float y = std::max(8.0f, my);
             menu->SetProperty("left", std::to_string(static_cast<int>(x)) + "px");
             menu->SetProperty("top", std::to_string(static_cast<int>(y)) + "px");
@@ -1116,6 +1143,9 @@ private:
             if (auto* el = doc_->GetElementById("btn-set-tab-" + std::to_string(i))) {
                 el->SetClass("accent", i == tab);
                 el->SetClass("text-secondary", i != tab);
+            }
+            if (auto* sec = doc_->GetElementById("set-sec-" + std::to_string(i))) {
+                sec->SetClass("active", i == tab);
             }
         }
         const auto s = engine_.settings_snapshot();
