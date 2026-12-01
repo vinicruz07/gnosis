@@ -8,6 +8,8 @@ members = [
     "crates/gnosis-fs-native",
     "crates/gnosis-fs-web",
     "crates/gnosis-sync",
+    "crates/gnosis-engine",
+    "crates/gnosis-ffi",
     "crates/gnosis-app",
 ]
 

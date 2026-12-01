@@ -33,3 +33,6 @@ desktop.ini
 /vault_test/
 /test_vaults/
 *.log
+
+# Compiled binaries / Android APK
+*.apk

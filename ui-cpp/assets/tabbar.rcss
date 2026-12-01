@@ -1,0 +1,145 @@
+/* TabBar, StatusBar, ContextMenu & ConfirmDeleteModal RCSS */
+.tabbar {
+    height: 38px;
+    padding: 0 10px;
+    border-bottom-width: 1px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.nav-controls {
+    display: flex;
+    flex-direction: row;
+    gap: 4px;
+}
+
+.tabs-scroll {
+    flex: 1;
+    display: flex;
+    flex-direction: row;
+    gap: 4px;
+    overflow-x: auto;
+    align-items: center;
+}
+
+.tab-item {
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 6px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.tab-close {
+    padding: 2px 4px;
+    border-radius: 3px;
+    font-size: 11px;
+}
+
+.statusbar {
+    height: 26px;
+    padding: 0 14px;
+    border-top-width: 1px;
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    flex-shrink: 0;
+}
+
+.status-group {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+}
+
+.status-pill {
+    padding: 2px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+/* Context Menu Overlay */
+.context-menu {
+    position: absolute;
+    width: 220px;
+    padding: 6px;
+    border-radius: 8px;
+    border-width: 1px;
+    z-index: 100;
+    display: none;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.context-menu.open {
+    display: flex;
+}
+
+.ctx-item {
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 5px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.ctx-separator {
+    height: 1px;
+    margin: 4px 0;
+}
+
+/* Confirm Delete Modal */
+.modal-backdrop {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: #000000aa;
+    z-index: 200;
+    display: none;
+    align-items: center;
+    justify-content: center;
+}
+
+.modal-backdrop.open {
+    display: flex;
+}
+
+.modal-card {
+    width: 400px;
+    padding: 20px;
+    border-radius: 10px;
+    border-width: 1px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.modal-actions {
+    display: flex;
+    flex-direction: row;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.btn {
+    padding: 6px 14px;
+    border-radius: 6px;
+    font-size: 12px;
+    cursor: pointer;
+}

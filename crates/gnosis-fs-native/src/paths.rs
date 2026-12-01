@@ -7,7 +7,9 @@
 //! Em modo Desktop:
 //! - Utiliza os diretórios de usuário padrão do sistema operacional (`%USERPROFILE%/.gnosis`).
 
-use crate::error::{NativeFsError, Result};
+#[cfg(not(target_os = "android"))]
+use crate::error::NativeFsError;
+use crate::error::Result;
 use std::path::PathBuf;
 
 /// Modo de execução da aplicação.
@@ -41,48 +43,52 @@ impl StoragePaths {
 
         #[cfg(target_os = "android")]
         {
+            let _ = force_portable;
             let default_android_dir = PathBuf::from("/data/data/org.gnosis.app/files");
-            return Ok(Self::resolve_mobile(default_android_dir));
+            Ok(Self::resolve_mobile(default_android_dir))
         }
 
-        let exe_path = match std::env::current_exe() {
-            Ok(p) => p,
-            Err(_) => return Err(NativeFsError::ExecutablePathError),
-        };
+        #[cfg(not(target_os = "android"))]
+        {
+            let exe_path = match std::env::current_exe() {
+                Ok(p) => p,
+                Err(_) => return Err(NativeFsError::ExecutablePathError),
+            };
 
-        let exe_dir = match exe_path.parent() {
-            Some(p) => p.to_path_buf(),
-            None => return Err(NativeFsError::ExecutablePathError),
-        };
-
-        let is_portable = force_portable || exe_dir.join("gnosis.portable").exists();
-
-        if is_portable {
-            let data_dir = exe_dir.join("data");
-            let config_dir = exe_dir.join("config");
-            let cache_dir = exe_dir.join("cache");
-
-            Ok(Self {
-                mode: AppMode::Portable,
-                config_dir,
-                data_dir,
-                cache_dir,
-            })
-        } else {
-            // Em modo desktop padrão, usa subpasta Gnosis no perfil do usuário
-            let home_var = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"));
-            let home = match home_var {
-                Some(h) => PathBuf::from(h),
+            let exe_dir = match exe_path.parent() {
+                Some(p) => p.to_path_buf(),
                 None => return Err(NativeFsError::ExecutablePathError),
             };
 
-            let base = home.join(".gnosis");
-            Ok(Self {
-                mode: AppMode::Desktop,
-                config_dir: base.join("config"),
-                data_dir: base.join("data"),
-                cache_dir: base.join("cache"),
-            })
+            let is_portable = force_portable || exe_dir.join("gnosis.portable").exists();
+
+            if is_portable {
+                let data_dir = exe_dir.join("data");
+                let config_dir = exe_dir.join("config");
+                let cache_dir = exe_dir.join("cache");
+
+                Ok(Self {
+                    mode: AppMode::Portable,
+                    config_dir,
+                    data_dir,
+                    cache_dir,
+                })
+            } else {
+                // Em modo desktop padrão, usa subpasta Gnosis no perfil do usuário
+                let home_var = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"));
+                let home = match home_var {
+                    Some(h) => PathBuf::from(h),
+                    None => return Err(NativeFsError::ExecutablePathError),
+                };
+
+                let base = home.join(".gnosis");
+                Ok(Self {
+                    mode: AppMode::Desktop,
+                    config_dir: base.join("config"),
+                    data_dir: base.join("data"),
+                    cache_dir: base.join("cache"),
+                })
+            }
         }
     }
 

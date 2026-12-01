@@ -11,7 +11,7 @@ crate-type = ["cdylib", "rlib"]
 [package.metadata.android]
 package = "org.gnosis.app"
 apk_name = "Gnosis"
-build_targets = ["aarch64-linux-android", "armv7-linux-androideabi", "x86_64-linux-android"]
+build_targets = ["aarch64-linux-android"]
 min_sdk_version = 26
 target_sdk_version = 34
 manifest = "android/AndroidManifest.xml"

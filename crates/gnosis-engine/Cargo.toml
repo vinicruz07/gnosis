@@ -1,0 +1,24 @@
+[package]
+name = "gnosis-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+gnosis-core = { path = "../gnosis-core" }
+gnosis-markdown = { path = "../gnosis-markdown" }
+gnosis-graph = { path = "../gnosis-graph" }
+gnosis-fs-native = { path = "../gnosis-fs-native" }
+gnosis-sync = { path = "../gnosis-sync" }
+gnosis-plugins = { path = "../gnosis-plugins" }
+tokio.workspace = true
+tracing.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+parley = "0.12.0"
+swash = "0.2.10"

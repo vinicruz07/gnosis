@@ -1,6 +1,6 @@
 # Gnosis 🧠
 
-> **Gnosis** é uma re-implementação (recomp) moderna, ultrarrápida e local-first do **Obsidian** desenvolvida em **Rust**.
+> **Gnosis** é uma re-implementação (recomp) moderna, ultrarrápida e local-first do **Obsidian**, com **Core 100% em Safe Rust** e **Interface Gráfica (UI) em C++ (SDL3 + RmlUi)** via ponte segura `cxx`.
 
 ---
 
@@ -12,30 +12,38 @@ O Obsidian revolucionou o gerenciamento de conhecimento pessoal (PKM) com seu mo
 - Gargalos em operações intensivas de busca textual e renderização de grafos grandes.
 
 O **Gnosis** recria essa experiência com foco em:
-- ⚡ **Performance Nativa**: Inicialização instantânea (<100ms) e consumo mínimo de memória.
-- 📁 **100% Local-First & Compatível**: Abre e manipula vaults do Obsidian existentes sem necessidade de migração.
-- 🔗 **Sintaxe Completa**: Suporte nativo a `[[wikilinks]]`, aliases, embeds `![[anexos]]`, frontmatter YAML e tags.
-- 🕸️ **Grafo Bidirecional Rápido**: Indexação e análise de grafo paralela multithreaded.
-- 🧩 **Extensibilidade**: Sistema de plugins moderno e seguro.
+- 🛡️ **Core 100% Safe Rust**: Toda a lógica de domínio, VFS, parser, grafo, criptografia E2EE/CRDT e sandbox de plugins roda em Rust seguro (`#![forbid(unsafe_code)]`, zero `unwrap()`/`panic!`).
+- 🎨 **UI Nativa em C++ (SDL3 + RmlUi)**: Apenas a camada visual reside em C++, com licenças 100% permissivas (zlib/MIT), temas CSS nativos (`.rcss`), `CustomViewport` 2D/3D e fallback automático para CPU em hardware legado (2015-).
+- ⚡ **Performance Nativa**: Inicialização instantânea (<100ms) e consumo mínimo de memória (~35–45MB).
+- 📁 **100% Local-First & Compatível**: Abre e manipula vaults/grimórios do Obsidian existentes sem necessidade de migração.
+- 🔗 **Sintaxe Completa**: Suporte nativo a `[[wikilinks]]`, aliases, embeds `![[anexos]]`, frontmatter YAML, tags e JSON Canvas (`.canvas` / `.membrana`).
+- 🕸️ **Grafo Bidirecional Rápido**: Indexação e física 2D multithreaded com Auto-Sleep (0% CPU em repouso).
+- 🧩 **Extensibilidade**: Sistema de plugins desacoplado (temas, abas especiais RmlUi e viewports 2D/3D).
 
 ---
 
-## 🏗️ Estrutura do Workspace (Rust)
+## 🏗️ Estrutura do Workspace (Core Safe Rust + UI C++)
 
-O projeto é organizado como um workspace modular de crates Rust em `crates/`:
+O projeto separa estritamente o **Núcleo em Safe Rust** (`crates/`) da **Camada Visual em C++** (`ui-cpp/`):
 
-```
+```text
 gnosis/
-├── Cargo.toml                  # Workspace root manifest
-├── .gitignore                  # Regras de ignore (Rust, IDEs e rascunhos)
+├── Cargo.toml                  # Workspace root manifest (Safe Rust)
+├── .gitignore                  # Regras de ignore (Rust, C++, IDEs e rascunhos)
 ├── README.md                   # Documentação do projeto
-├── discussion.md               # [Ignorado no git] Discussões e decisões de arquitetura
-├── crates/
-│   ├── gnosis-core/            # Gerenciador de Vault, scanner e file-watcher
-│   ├── gnosis-markdown/        # Parser Markdown, AST, Wikilinks e Frontmatter
-│   ├── gnosis-graph/           # Grafo de conhecimento, backlinks e relações
-│   ├── gnosis-plugins/         # Arquitetura de plugins e extensibilidade
-│   └── gnosis-app/             # Ponto de entrada e interface desktop
+├── crates/                     # [CORE 100% SAFE RUST]
+│   ├── gnosis-core/            # VFS, VaultPath, NoteBuffer (Ropey), VaultIndex e Canvas
+│   ├── gnosis-markdown/        # Parser Markdown, AST, Wikilinks, Frontmatter e MathEngine
+│   ├── gnosis-graph/           # Grafo petgraph, backlinks, física 2D e subgrafos
+│   ├── gnosis-fs-native/       # I/O atômico em disco, Portable/Mobile, watcher e lixeira
+│   ├── gnosis-fs-web/          # VFS WebAssembly (OPFS/IndexedDB) e PWA
+│   ├── gnosis-sync/            # Sincronização P2P, Merkle Tree, E2EE, CRDT Yrs e QR Code
+│   ├── gnosis-plugins/         # Manifesto, EventBus, Sandbox e registro de UI
+│   ├── gnosis-engine/          # [Migração] Controladores headless puros (sem dependência de UI)
+│   ├── gnosis-ffi/             # [Migração] Ponte segura cxx (#[cxx::bridge]) Rust ↔ C++
+│   └── gnosis-app/             # Shell Slint atual (em transição para ui-cpp)
+├── ui-cpp/                     # [SOMENTE UI EM C++] SDL3 + RmlUi + CustomViewport
+├── web/                        # Empacotamento PWA offline-first
 └── docs/                       # Especificações e documentos de design
 ```
 

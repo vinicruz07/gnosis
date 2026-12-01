@@ -1,0 +1,86 @@
+<rml>
+<head>
+    <title>Gnosis</title>
+    <link type="text/rcss" href="sidebar.rcss"/>
+    <link type="text/rcss" href="tabbar.rcss"/>
+</head>
+<body>
+<div id="app-root" class="app-shell">
+    <div class="workspace-row">
+        <!-- Sidebar Hierarquica -->
+        <div id="sidebar-panel" class="sidebar">
+            <div class="sidebar-header border-line">
+                <span id="btn-grimoire" class="grimoire-btn accent">Gnosis Vault</span>
+                <div class="sidebar-actions">
+                    <span id="btn-new-note" class="icon-btn surface" title="Nova Nota">+</span>
+                    <span id="btn-new-folder" class="icon-btn surface" title="Nova Pasta">D</span>
+                    <span id="btn-new-membrane" class="icon-btn surface" title="Nova Membrana">M</span>
+                </div>
+            </div>
+            <div id="file-tree-container" class="file-tree"></div>
+            <div class="sidebar-footer border-line">
+                <span id="btn-settings" class="settings-btn surface text-secondary">Configuracoes (Ctrl+,)</span>
+            </div>
+        </div>
+
+        <!-- Area Principal -->
+        <div class="main-column">
+            <!-- Barra de Abas -->
+            <div id="tabbar" class="tabbar border-line">
+                <div class="nav-controls">
+                    <span id="btn-toggle-sidebar" class="icon-btn surface" title="Alternar Sidebar">[=]</span>
+                    <span id="btn-back" class="icon-btn surface" title="Voltar">&lt;</span>
+                    <span id="btn-forward" class="icon-btn surface" title="Avancar">&gt;</span>
+                </div>
+                <div id="tabs-container" class="tabs-scroll"></div>
+                <span id="btn-split-view" class="icon-btn surface" title="Dividir Tela">||</span>
+            </div>
+
+            <!-- Conteudo do Editor / Viewport -->
+            <div id="editor-host" class="editor-host">
+                <div class="surface">
+                    <h1 id="active-note-title" class="accent">Gnosis Shell</h1>
+                    <p class="text-secondary">Core: 100% Safe Rust (cxx) | UI: C++ SDL3 + RmlUi</p>
+                    <p id="status-hint" class="text-muted">Clique com o botao direito na Sidebar para abrir o Menu de Contexto. Pressione Ctrl+Shift+T para alternar temas.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Barra de Status Inferior -->
+    <div id="statusbar" class="statusbar surface border-line">
+        <div class="status-group">
+            <span id="status-vault" class="text-secondary">Grimorio</span>
+            <span id="status-sync" class="status-pill accent">P2P Local</span>
+        </div>
+        <div class="status-group">
+            <span id="status-metrics" class="text-muted">0 palavras | 0 caracteres</span>
+            <span id="status-theme" class="status-pill accent">Abyss</span>
+            <span id="status-renderer" class="text-muted">auto</span>
+        </div>
+    </div>
+
+    <!-- Menu de Contexto Flutuante (Botao Direito) -->
+    <div id="context-menu" class="context-menu surface border-line">
+        <div id="ctx-new-note" class="ctx-item">Nova Nota</div>
+        <div id="ctx-new-folder" class="ctx-item">Nova Pasta</div>
+        <div id="ctx-new-membrane" class="ctx-item">Nova Membrana</div>
+        <div class="ctx-separator border-line"></div>
+        <div id="ctx-delete" class="ctx-item status-danger">Excluir</div>
+    </div>
+
+    <!-- Modal de Confirmacao de Exclusao -->
+    <div id="confirm-delete-modal" class="modal-backdrop">
+        <div class="modal-card surface border-line">
+            <h1 class="status-danger">Confirmar exclusao</h1>
+            <p id="confirm-delete-msg" class="text-secondary">Tem certeza que deseja excluir este item?</p>
+            <div id="chk-dont-ask" class="ctx-item text-muted">[ ] Nao perguntar novamente</div>
+            <div class="modal-actions">
+                <span id="btn-cancel-delete" class="btn surface text-secondary">Cancelar</span>
+                <span id="btn-confirm-delete" class="btn accent-bg">Excluir</span>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</rml>
