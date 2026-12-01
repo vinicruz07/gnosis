@@ -67,12 +67,18 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(RmlUi)
 
-add_executable(gnosis_ui
+set(GNOSIS_UI_SOURCES
     src/main.cpp
     src/custom_viewport.cpp
     src/rml_sdl_renderer.cpp
     "${rmlui_SOURCE_DIR}/Backends/RmlUi_Platform_SDL.cpp"
 )
+
+if (ANDROID)
+    add_library(gnosis_ui SHARED ${GNOSIS_UI_SOURCES})
+else()
+    add_executable(gnosis_ui ${GNOSIS_UI_SOURCES})
+endif()
 
 target_compile_definitions(gnosis_ui PRIVATE
     RMLUI_SDL_VERSION_MAJOR=3
