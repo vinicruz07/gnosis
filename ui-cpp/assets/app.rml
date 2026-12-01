@@ -101,6 +101,26 @@
         </div>
     </div>
 
+    <!-- Barra Mobile Inferior (visivel apenas com .mobile no #app-root) -->
+    <div id="mobile-bottom-bar" class="mobile-bottom-bar surface border-line">
+        <span id="btn-mob-drawer" class="mob-btn surface text-secondary">Arquivos</span>
+        <span id="btn-mob-quick" class="mob-btn surface accent">Buscar</span>
+        <span id="btn-mob-graph" class="mob-btn surface text-secondary">Grafo</span>
+        <span id="btn-mob-sync" class="mob-btn surface text-secondary">Sync</span>
+        <span id="btn-mob-settings" class="mob-btn surface text-secondary">Ajustes</span>
+    </div>
+
+    <!-- Mobile Drawer -->
+    <div id="mobile-drawer" class="mobile-drawer-backdrop">
+        <div class="mobile-drawer-panel surface border-line">
+            <div class="modal-header border-line">
+                <span class="accent">Grimorio Mobile</span>
+                <span id="btn-mob-drawer-close" class="btn surface text-secondary">X</span>
+            </div>
+            <div id="mobile-drawer-tree" class="modal-list"></div>
+        </div>
+    </div>
+
     <!-- Menu de Contexto Flutuante (Botao Direito) -->
     <div id="context-menu" class="context-menu surface border-line">
         <div id="ctx-new-note" class="ctx-item">Nova Nota</div>
@@ -119,6 +139,137 @@
             <div class="modal-actions">
                 <span id="btn-cancel-delete" class="btn surface text-secondary">Cancelar</span>
                 <span id="btn-confirm-delete" class="btn accent-bg">Excluir</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 1: Quick Switcher (Ctrl+O) & Paleta de Comandos (Ctrl+P) -->
+    <div id="quick-modal" class="modal-backdrop">
+        <div class="modal-card modal-wide surface border-line">
+            <div class="modal-header border-line">
+                <span id="quick-title" class="accent">Quick Switcher</span>
+                <span id="btn-quick-close" class="btn surface text-secondary">Esc</span>
+            </div>
+            <input type="text" id="quick-input" class="modal-input surface border-line" />
+            <div id="quick-list" class="modal-list"></div>
+        </div>
+    </div>
+
+    <!-- Modal 2: Configuracoes (Ctrl+,) -->
+    <div id="settings-modal" class="modal-backdrop">
+        <div class="modal-card modal-wide surface border-line">
+            <div class="modal-header border-line">
+                <span class="accent">Configuracoes do Gnosis</span>
+                <span id="btn-settings-close" class="btn surface text-secondary">Fechar</span>
+            </div>
+            <div class="settings-tabs">
+                <span id="btn-set-tab-0" class="hud-btn surface accent">Geral</span>
+                <span id="btn-set-tab-1" class="hud-btn surface text-secondary">Editor</span>
+                <span id="btn-set-tab-2" class="hud-btn surface text-secondary">Aparencia</span>
+                <span id="btn-set-tab-3" class="hud-btn surface text-secondary">Desempenho</span>
+            </div>
+            <div class="settings-body">
+                <div class="setting-row">
+                    <span class="text-secondary">Tamanho da Fonte</span>
+                    <div class="setting-ctrl">
+                        <span id="btn-set-font-minus" class="hud-btn surface">-</span>
+                        <span id="set-font-val" class="accent">15</span>
+                        <span id="btn-set-font-plus" class="hud-btn surface">+</span>
+                    </div>
+                </div>
+                <div class="setting-row">
+                    <span class="text-secondary">Largura do Tab</span>
+                    <div class="setting-ctrl">
+                        <span id="btn-set-tab-minus" class="hud-btn surface">-</span>
+                        <span id="set-tab-val" class="accent">4</span>
+                        <span id="btn-set-tab-plus" class="hud-btn surface">+</span>
+                    </div>
+                </div>
+                <div class="setting-row">
+                    <span class="text-secondary">Quebra de Linha</span>
+                    <span id="btn-set-wrap" class="hud-btn surface accent">Ativada</span>
+                </div>
+                <div class="setting-row">
+                    <span class="text-secondary">Live Preview Padrao</span>
+                    <span id="btn-set-live" class="hud-btn surface accent">Ativado</span>
+                </div>
+                <div class="setting-row">
+                    <span class="text-secondary">Modo Compacto (Mobile)</span>
+                    <span id="btn-set-compact" class="hud-btn surface text-secondary">Desativado</span>
+                </div>
+                <div class="setting-row">
+                    <span class="text-secondary">Confirmar Exclusao</span>
+                    <span id="btn-set-confirm-del" class="hud-btn surface accent">Ativada</span>
+                </div>
+                <div class="setting-row">
+                    <span class="text-secondary">Tema Ativo</span>
+                    <span id="btn-set-theme" class="hud-btn surface accent">Abyss</span>
+                </div>
+                <div class="setting-row">
+                    <span class="text-secondary">Motor Grafico</span>
+                    <span id="btn-set-renderer" class="hud-btn surface text-secondary">auto</span>
+                </div>
+                <div class="setting-row">
+                    <span class="text-muted">Versao</span>
+                    <span id="set-version" class="text-muted">0.1.0</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 3: Grimorios (Vaults) -->
+    <div id="grimoire-modal" class="modal-backdrop">
+        <div class="modal-card modal-wide surface border-line">
+            <div class="modal-header border-line">
+                <span class="accent">Gerenciar Grimorios</span>
+                <span id="btn-grimoire-close" class="btn surface text-secondary">Fechar</span>
+            </div>
+            <div id="grimoire-list" class="modal-list"></div>
+            <div class="modal-inline-form">
+                <input type="text" id="grimoire-new-name" class="modal-input surface border-line" />
+                <span id="btn-grimoire-create" class="btn accent-bg">Criar Grimorio</span>
+            </div>
+            <p id="grimoire-feedback" class="text-muted"></p>
+        </div>
+    </div>
+
+    <!-- Modal 4: Stickers (Ctrl+Shift+E) -->
+    <div id="sticker-modal" class="modal-backdrop">
+        <div class="modal-card modal-wide surface border-line">
+            <div class="modal-header border-line">
+                <span class="accent">Stickers &amp; Simbolos (Ctrl+Shift+E)</span>
+                <span id="btn-sticker-close" class="btn surface text-secondary">Fechar</span>
+            </div>
+            <input type="text" id="sticker-search-input" class="modal-input surface border-line" />
+            <div id="sticker-cats" class="settings-tabs"></div>
+            <div id="sticker-grid" class="sticker-grid"></div>
+        </div>
+    </div>
+
+    <!-- Modal 5: Sync P2P & QR Code -->
+    <div id="sync-modal" class="modal-backdrop">
+        <div class="modal-card modal-wide surface border-line">
+            <div class="modal-header border-line">
+                <span class="accent">Sincronizacao P2P Local</span>
+                <span id="btn-sync-close" class="btn surface text-secondary">Fechar</span>
+            </div>
+            <div class="sync-layout">
+                <gnosis-viewport id="sync-qr-viewport" class="qr-viewport"></gnosis-viewport>
+                <div class="sync-controls">
+                    <div class="setting-row">
+                        <span class="text-secondary">Sala Atual:</span>
+                        <span id="sync-room-code" class="accent">---</span>
+                    </div>
+                    <p id="sync-status-msg" class="text-muted">Desconectado</p>
+                    <div class="modal-inline-form">
+                        <input type="text" id="sync-join-input" class="modal-input surface border-line" />
+                        <span id="btn-sync-join" class="btn accent-bg">Entrar</span>
+                    </div>
+                    <div class="modal-actions">
+                        <span id="btn-sync-gen" class="btn surface accent">Nova Sala</span>
+                        <span id="btn-sync-leave" class="btn surface status-danger">Sair</span>
+                    </div>
+                </div>
             </div>
         </div>
     </div>

@@ -10,7 +10,7 @@ use crate::document_editor::{DocumentEditor, DocumentKeyOutcome, DocumentThemeCo
 use crate::editor::EditorController;
 use crate::graph_view::GraphViewController;
 use crate::grimoire::GrimoireManager;
-use crate::quick_switcher::QuickSwitcherManager;
+use crate::quick_switcher::{QuickMode, QuickSwitcherManager};
 use crate::runtime::{
     load_confirm_before_delete, load_renderer_preference, save_confirm_before_delete,
     save_renderer_preference, RenderBackendMode,
@@ -21,6 +21,7 @@ use crate::sticker_picker::StickerPickerController;
 use crate::sync_dialog::SyncDialogController;
 use crate::tabs::TabManager;
 use crate::theme::{ThemeColors, ThemeManager};
+use crate::touch::{TouchAction, TouchGestureTracker};
 use gnosis_core::path::DocumentKind;
 use gnosis_graph::model::{EdgeType, KnowledgeGraph, NodeType};
 
@@ -61,6 +62,57 @@ pub struct EngineViewportInput {
     pub modifiers: u8,
 }
 
+/// Item do Quick Switcher / Paleta de Comandos para a UI.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EngineQuickItemDto {
+    pub id: String,
+    pub title: String,
+    pub subtitle: String,
+    pub icon: String,
+    pub action_id: String,
+    pub is_selected: bool,
+}
+
+/// Snapshot de configurações do usuário para a UI.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EngineSettingsDto {
+    pub font_size: u32,
+    pub tab_size: u32,
+    pub line_wrapping: bool,
+    pub default_live_preview: bool,
+    pub compact_mode: bool,
+    pub confirm_before_delete: bool,
+    pub renderer_mode: String,
+    pub theme_name: String,
+    pub version: String,
+}
+
+/// Metadados de um Grimório conhecido para o modal de Grimórios.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EngineGrimoireDto {
+    pub name: String,
+    pub path: String,
+    pub is_active: bool,
+}
+
+/// Item de sticker para o modal de Stickers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EngineStickerDto {
+    pub id: String,
+    pub name: String,
+    pub category: String,
+    pub glyph: String,
+}
+
+/// Estado resumido do diálogo de sincronização P2P.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EngineSyncStatusDto {
+    pub room_code: String,
+    pub is_connected: bool,
+    pub status_message: String,
+    pub peer_count: usize,
+}
+
 /// Modo ativo do `CustomViewport` principal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EngineViewMode {
@@ -92,6 +144,8 @@ pub struct GnosisEngine {
     pub graph_selected_node_id: Option<String>,
     pub graph_connecting_source: Option<String>,
     pub canvas_connecting_source: Option<String>,
+    pub touch_tracker: TouchGestureTracker,
+    pub sticker_modal_open: bool,
     pub last_action_log: String,
     pub pending_clipboard_out: Option<String>,
 }
@@ -205,6 +259,8 @@ impl GnosisEngine {
             graph_selected_node_id: None,
             graph_connecting_source: None,
             canvas_connecting_source: None,
+            touch_tracker: TouchGestureTracker::new(),
+            sticker_modal_open: false,
             last_action_log: String::new(),
             pending_clipboard_out: None,
         }
@@ -642,7 +698,7 @@ impl GnosisEngine {
     /// Renderiza o viewport ativo em buffer RGBA8 (100% CPU) para o `CustomViewport` do C++.
     pub fn render_software_viewport(
         &mut self,
-        _tab_id: &str,
+        tab_id: &str,
         width: u32,
         height: u32,
         _dt_secs: f32,
@@ -650,6 +706,9 @@ impl GnosisEngine {
     ) -> bool {
         if width == 0 || height == 0 {
             return false;
+        }
+        if tab_id == "__qr__" {
+            return self.render_qr_viewport(width, height, out_rgba);
         }
         self.last_viewport_w = width as f32;
         self.last_viewport_h = height as f32;
@@ -904,6 +963,470 @@ impl GnosisEngine {
     pub fn canvas_fit_all(&mut self) {
         self.canvas_ctrl
             .fit_all(self.last_viewport_w.max(200.0), self.last_viewport_h.max(200.0));
+    }
+
+    // ==================== QUICK SWITCHER & PALETA DE COMANDOS ====================
+
+    pub fn quick_open(&mut self, mode: &str) {
+        let m = if mode.trim().eq_ignore_ascii_case("commands") {
+            QuickMode::Commands
+        } else {
+            QuickMode::Files
+        };
+        for entry in &self.state.entries {
+            if !entry.is_folder {
+                self.quick_mgr.register_note(&entry.path, &entry.name);
+            }
+        }
+        self.quick_mgr.open(m);
+    }
+
+    pub fn quick_close(&mut self) {
+        self.quick_mgr.close();
+    }
+
+    pub fn quick_is_open(&self) -> bool {
+        self.quick_mgr.is_open
+    }
+
+    pub fn quick_mode_str(&self) -> &'static str {
+        match self.quick_mgr.mode {
+            QuickMode::Files => "files",
+            QuickMode::Commands => "commands",
+        }
+    }
+
+    pub fn quick_set_query(&mut self, query: &str) {
+        self.quick_mgr.set_query(query);
+    }
+
+    pub fn quick_select_next(&mut self) {
+        self.quick_mgr.select_next();
+    }
+
+    pub fn quick_select_prev(&mut self) {
+        self.quick_mgr.select_prev();
+    }
+
+    pub fn quick_items(&self) -> Vec<EngineQuickItemDto> {
+        self.quick_mgr
+            .filtered_items
+            .iter()
+            .enumerate()
+            .take(18)
+            .map(|(i, item)| EngineQuickItemDto {
+                id: item.id.clone(),
+                title: item.title.clone(),
+                subtitle: item.subtitle.clone(),
+                icon: item.item_type.icon().to_string(),
+                action_id: item.action_id.clone(),
+                is_selected: i == self.quick_mgr.selected_index,
+            })
+            .collect()
+    }
+
+    pub fn quick_execute_selected(&mut self) -> String {
+        let selected_id = self
+            .quick_mgr
+            .selected_item()
+            .map(|it| it.id.clone())
+            .unwrap_or_default();
+        if selected_id.is_empty() {
+            return String::new();
+        }
+        self.quick_execute_item(&selected_id)
+    }
+
+    pub fn quick_execute_item(&mut self, id: &str) -> String {
+        let found = self
+            .quick_mgr
+            .filtered_items
+            .iter()
+            .find(|it| it.id == id)
+            .cloned();
+        let Some(item) = found else {
+            return String::new();
+        };
+        self.quick_mgr.close();
+        if item.action_id == "open_note" {
+            self.open_note_tab(&item.id);
+            return "open_note".to_string();
+        }
+        let act = item.action_id.as_str();
+        match act {
+            "toggle_sidebar" => {
+                self.toggle_sidebar();
+            }
+            "cycle_theme" => {
+                self.cycle_theme();
+            }
+            "toggle_editor_mode" | "toggle_source_mode" => {
+                self.toggle_editor_mode();
+            }
+            "new_note" | "create_new_note" => {
+                self.create_new_note("");
+            }
+            "new_membrane" | "create_new_membrane" => {
+                self.create_new_membrane("");
+            }
+            "open_graph" | "toggle_graph" => {
+                if self.view_mode == EngineViewMode::Graph {
+                    self.set_view_mode("document");
+                } else {
+                    self.set_view_mode("graph");
+                }
+            }
+            "open_settings" => {
+                self.settings_open();
+            }
+            "open_sync" => {
+                self.sync_open();
+            }
+            "open_stickers" => {
+                self.sticker_modal_open();
+            }
+            "open_grimoires" => {
+                self.grimoire_modal_open();
+            }
+            "split_view" | "toggle_split_view" => {
+                self.toggle_split_view();
+            }
+            _ => {
+                self.dispatch_rml_action("quick", act, &item.id);
+            }
+        }
+        item.action_id
+    }
+
+    // ==================== CONFIGURAÇÕES (SETTINGS) ====================
+
+    pub fn settings_open(&mut self) {
+        self.settings_ctrl.open();
+    }
+
+    pub fn settings_close(&mut self) {
+        self.settings_ctrl.close();
+    }
+
+    pub fn settings_toggle(&mut self) {
+        self.settings_ctrl.toggle();
+    }
+
+    pub fn settings_is_open(&self) -> bool {
+        self.settings_ctrl.is_open()
+    }
+
+    pub fn settings_active_tab(&self) -> i32 {
+        self.settings_ctrl.active_tab_index()
+    }
+
+    pub fn settings_select_tab(&mut self, index: i32) {
+        self.settings_ctrl.select_tab_by_index(index);
+    }
+
+    pub fn settings_snapshot(&self) -> EngineSettingsDto {
+        let s = self.settings_ctrl.settings();
+        EngineSettingsDto {
+            font_size: s.font_size,
+            tab_size: s.tab_size,
+            line_wrapping: s.line_wrapping,
+            default_live_preview: s.default_live_preview,
+            compact_mode: s.compact_mode,
+            confirm_before_delete: self.confirm_before_delete(),
+            renderer_mode: self.renderer_preference().to_string(),
+            theme_name: self.active_theme_name().to_string(),
+            version: s.version.clone(),
+        }
+    }
+
+    pub fn settings_adjust_font_size(&mut self, delta: i32) -> u32 {
+        let cur = self.settings_ctrl.settings().font_size as i32;
+        let next = (cur + delta).clamp(10, 32) as u32;
+        self.settings_ctrl.settings_mut().set_font_size(next);
+        next
+    }
+
+    pub fn settings_adjust_tab_size(&mut self, delta: i32) -> u32 {
+        let cur = self.settings_ctrl.settings().tab_size as i32;
+        let next = (cur + delta).clamp(2, 8) as u32;
+        self.settings_ctrl.settings_mut().set_tab_size(next);
+        next
+    }
+
+    pub fn settings_toggle_line_wrapping(&mut self) -> bool {
+        let v = !self.settings_ctrl.settings().line_wrapping;
+        self.settings_ctrl.settings_mut().line_wrapping = v;
+        v
+    }
+
+    pub fn settings_toggle_live_preview(&mut self) -> bool {
+        let v = !self.settings_ctrl.settings().default_live_preview;
+        self.settings_ctrl.settings_mut().default_live_preview = v;
+        v
+    }
+
+    pub fn settings_toggle_compact_mode(&mut self) -> bool {
+        let v = !self.settings_ctrl.settings().compact_mode;
+        self.settings_ctrl.settings_mut().compact_mode = v;
+        v
+    }
+
+    // ==================== GRIMÓRIOS ====================
+
+    pub fn grimoire_modal_open(&mut self) {
+        self.grimoire_mgr.open_modal();
+    }
+
+    pub fn grimoire_modal_close(&mut self) {
+        self.grimoire_mgr.close_modal();
+    }
+
+    pub fn grimoire_modal_is_open(&self) -> bool {
+        self.grimoire_mgr.is_modal_open()
+    }
+
+    pub fn list_grimoires(&self) -> Vec<EngineGrimoireDto> {
+        let active_path = self
+            .grimoire_mgr
+            .active_grimoire()
+            .map(|g| g.path.clone());
+        self.grimoire_mgr
+            .known_grimoires()
+            .iter()
+            .map(|g| EngineGrimoireDto {
+                name: g.name.clone(),
+                path: g.path.to_string_lossy().to_string(),
+                is_active: active_path.as_ref() == Some(&g.path),
+            })
+            .collect()
+    }
+
+    pub fn switch_grimoire(&mut self, path: &str) -> bool {
+        let p = std::path::Path::new(path);
+        if self.grimoire_mgr.open_existing_grimoire(p).is_err() {
+            return false;
+        }
+        if let Some(active) = self.grimoire_mgr.active_grimoire() {
+            self.state.vault_name = active.name.clone();
+            self.state.vault_path = active.path.to_string_lossy().to_string();
+        }
+        self.refresh_file_tree();
+        if let Some(first_file) = self.state.entries.iter().find(|e| !e.is_folder).cloned() {
+            self.open_note_tab(&first_file.path);
+        }
+        self.grimoire_mgr.close_modal();
+        true
+    }
+
+    pub fn create_grimoire_in_default(&mut self, name: &str) -> String {
+        let trimmed = name.trim();
+        if trimmed.is_empty() {
+            return "Nome do Grimório vazio".to_string();
+        }
+        let parent_dir = self
+            .grimoire_mgr
+            .active_grimoire()
+            .and_then(|g| g.path.parent().map(|p| p.to_path_buf()))
+            .unwrap_or_else(std::env::temp_dir);
+        match self.grimoire_mgr.create_grimoire(&parent_dir, trimmed) {
+            Ok(info) => {
+                let path_str = info.path.to_string_lossy().to_string();
+                let _ = self.switch_grimoire(&path_str);
+                String::new()
+            }
+            Err(e) => e,
+        }
+    }
+
+    // ==================== STICKERS ====================
+
+    pub fn sticker_modal_open(&mut self) {
+        self.sticker_modal_open = true;
+    }
+
+    pub fn sticker_modal_close(&mut self) {
+        self.sticker_modal_open = false;
+    }
+
+    pub fn sticker_modal_is_open(&self) -> bool {
+        self.sticker_modal_open
+    }
+
+    pub fn sticker_categories(&self) -> Vec<String> {
+        self.sticker_ctrl
+            .categories()
+            .into_iter()
+            .map(String::from)
+            .collect()
+    }
+
+    pub fn sticker_search(&self, query: &str, category: &str) -> Vec<EngineStickerDto> {
+        let items = if category.trim().is_empty() || category.eq_ignore_ascii_case("Todas") {
+            self.sticker_ctrl.search(query)
+        } else {
+            self.sticker_ctrl.search_in_category(query, category)
+        };
+        items
+            .into_iter()
+            .map(|s| EngineStickerDto {
+                id: s.id,
+                name: s.name,
+                category: s.category,
+                glyph: s.icon,
+            })
+            .collect()
+    }
+
+    pub fn sticker_insert(&mut self, glyph: &str) -> bool {
+        if glyph.is_empty() {
+            return false;
+        }
+        self.doc_editor.insert_text(glyph);
+        self.sync_active_note_after_edit();
+        self.sticker_modal_open = false;
+        true
+    }
+
+    // ==================== SYNC P2P & QR CODE ====================
+
+    pub fn sync_open(&mut self) {
+        self.sync_ctrl.open();
+        if self.sync_ctrl.current_room_code.is_none() {
+            self.sync_ctrl.generate_room_code();
+        }
+    }
+
+    pub fn sync_close(&mut self) {
+        self.sync_ctrl.close();
+    }
+
+    pub fn sync_is_open(&self) -> bool {
+        self.sync_ctrl.is_open
+    }
+
+    pub fn sync_generate_room(&mut self) -> String {
+        self.sync_ctrl.generate_room_code()
+    }
+
+    pub fn sync_join_room(&mut self, code: &str, user_name: &str) -> String {
+        let user = if user_name.trim().is_empty() {
+            "Você"
+        } else {
+            user_name.trim()
+        };
+        match self.sync_ctrl.join_room(code, user) {
+            Ok(msg) => msg,
+            Err(err) => err,
+        }
+    }
+
+    pub fn sync_leave_room(&mut self) {
+        self.sync_ctrl.leave_room();
+    }
+
+    pub fn sync_status_info(&self) -> EngineSyncStatusDto {
+        EngineSyncStatusDto {
+            room_code: self
+                .sync_ctrl
+                .current_room_code
+                .clone()
+                .unwrap_or_default(),
+            is_connected: self.sync_ctrl.is_connected,
+            status_message: self.sync_ctrl.status_message.clone(),
+            peer_count: self.sync_ctrl.peers.len(),
+        }
+    }
+
+    fn render_qr_viewport(&self, width: u32, height: u32, out_rgba: &mut Vec<u8>) -> bool {
+        let len = (width as usize).saturating_mul(height as usize).saturating_mul(4);
+        out_rgba.resize(len, 255);
+        for px in out_rgba.chunks_exact_mut(4) {
+            px.copy_from_slice(&[245, 245, 250, 255]);
+        }
+        let Some((qw, qh, qrgba)) = self.sync_ctrl.create_qr_rgba8() else {
+            return true;
+        };
+        if qw == 0 || qh == 0 {
+            return true;
+        }
+        let pad = 8u32;
+        let avail_w = width.saturating_sub(pad * 2).max(1);
+        let avail_h = height.saturating_sub(pad * 2).max(1);
+        let side = avail_w.min(avail_h);
+        let ox = (width - side) / 2;
+        let oy = (height - side) / 2;
+        for dy in 0..side {
+            let sy = (dy * qh) / side;
+            for dx in 0..side {
+                let sx = (dx * qw) / side;
+                let sidx = ((sy * qw + sx) as usize) * 4;
+                let didx = (((oy + dy) * width + (ox + dx)) as usize) * 4;
+                if sidx + 3 < qrgba.len() && didx + 3 < out_rgba.len() {
+                    out_rgba[didx..didx + 4].copy_from_slice(&qrgba[sidx..sidx + 4]);
+                }
+            }
+        }
+        true
+    }
+
+    // ==================== GESTOS TOUCH (MOBILE) ====================
+
+    pub fn send_touch_event(&mut self, kind: u8, finger_id: u64, x: f32, y: f32) -> bool {
+        match kind {
+            0 => {
+                self.touch_tracker.touch_down(finger_id, x, y);
+                true
+            }
+            1 => {
+                let action = self.touch_tracker.touch_move(finger_id, x, y);
+                match action {
+                    TouchAction::Pan(dx, dy) => {
+                        match self.view_mode {
+                            EngineViewMode::Document => {
+                                self.doc_editor.scroll_by(-dy);
+                            }
+                            EngineViewMode::Graph => {
+                                self.graph_ctrl.handle_pointer_move(dx, dy);
+                            }
+                            EngineViewMode::Membrane => {
+                                self.canvas_ctrl.handle_pointer_move(dx, dy);
+                            }
+                        }
+                        true
+                    }
+                    TouchAction::Pinch { scale_factor, .. } => {
+                        if (scale_factor - 1.0).abs() > 0.02 {
+                            match self.view_mode {
+                                EngineViewMode::Graph => {
+                                    if scale_factor > 1.0 {
+                                        self.graph_ctrl.zoom_in();
+                                    } else {
+                                        self.graph_ctrl.zoom_out();
+                                    }
+                                }
+                                EngineViewMode::Membrane => {
+                                    if scale_factor > 1.0 {
+                                        self.canvas_ctrl.zoom_in();
+                                    } else {
+                                        self.canvas_ctrl.zoom_out();
+                                    }
+                                }
+                                EngineViewMode::Document => {}
+                            }
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    TouchAction::None => false,
+                }
+            }
+            2 => {
+                self.touch_tracker.touch_up(finger_id);
+                true
+            }
+            _ => false,
+        }
     }
 
     /// Alterna entre Live Preview (`Reading`) e Fonte Bruta (`Edit`) (`Ctrl+E`).
@@ -1166,5 +1689,56 @@ mod tests {
 
         engine.dispatch_rml_action("core", "toggle_sidebar", "");
         assert!(engine.last_action_log.contains("toggle_sidebar"));
+    }
+
+    #[test]
+    fn test_modals_qr_and_touch_gestures() {
+        let mut engine = GnosisEngine::new("");
+
+        // Quick Switcher (Ctrl+O / Ctrl+P)
+        engine.quick_open("files");
+        assert!(engine.quick_is_open());
+        assert_eq!(engine.quick_mode_str(), "files");
+        engine.quick_set_query("Gnosis");
+        assert!(!engine.quick_items().is_empty());
+        engine.quick_open("commands");
+        assert_eq!(engine.quick_mode_str(), "commands");
+        let cmd_res = engine.quick_execute_selected();
+        assert!(!cmd_res.is_empty());
+        engine.quick_close();
+        assert!(!engine.quick_is_open());
+
+        // Settings (Ctrl+,)
+        engine.settings_open();
+        assert!(engine.settings_is_open());
+        let f1 = engine.settings_adjust_font_size(2);
+        assert_eq!(f1, 17);
+        engine.settings_select_tab(2);
+        assert_eq!(engine.settings_active_tab(), 2);
+        engine.settings_close();
+        assert!(!engine.settings_is_open());
+
+        // Stickers (Ctrl+Shift+E)
+        engine.sticker_modal_open();
+        assert!(engine.sticker_modal_is_open());
+        let stickers = engine.sticker_search("", "");
+        assert!(!stickers.is_empty());
+        assert!(engine.sticker_insert(&stickers[0].glyph));
+        assert!(!engine.sticker_modal_is_open());
+
+        // Sync P2P + QR RGBA8
+        engine.sync_open();
+        assert!(engine.sync_is_open());
+        let code = engine.sync_generate_room();
+        assert!(!code.is_empty());
+        let mut qr_rgba = Vec::new();
+        assert!(engine.render_software_viewport("__qr__", 160, 160, 0.016, &mut qr_rgba));
+        assert_eq!(qr_rgba.len(), 160 * 160 * 4);
+        engine.sync_close();
+
+        // Touch gestures
+        assert!(engine.send_touch_event(0, 1, 100.0, 100.0));
+        assert!(engine.send_touch_event(1, 1, 120.0, 110.0));
+        assert!(engine.send_touch_event(2, 1, 120.0, 110.0));
     }
 }

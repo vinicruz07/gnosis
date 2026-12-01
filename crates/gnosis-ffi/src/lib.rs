@@ -44,6 +44,52 @@ mod ffi {
         icon: String,
     }
 
+    #[derive(Debug, Clone)]
+    struct QuickItemDto {
+        id: String,
+        title: String,
+        subtitle: String,
+        icon: String,
+        action_id: String,
+        is_selected: bool,
+    }
+
+    #[derive(Debug, Clone)]
+    struct SettingsDto {
+        font_size: u32,
+        tab_size: u32,
+        line_wrapping: bool,
+        default_live_preview: bool,
+        compact_mode: bool,
+        confirm_before_delete: bool,
+        renderer_mode: String,
+        theme_name: String,
+        version: String,
+    }
+
+    #[derive(Debug, Clone)]
+    struct GrimoireDto {
+        name: String,
+        path: String,
+        is_active: bool,
+    }
+
+    #[derive(Debug, Clone)]
+    struct StickerDto {
+        id: String,
+        name: String,
+        category: String,
+        glyph: String,
+    }
+
+    #[derive(Debug, Clone)]
+    struct SyncStatusDto {
+        room_code: String,
+        is_connected: bool,
+        status_message: String,
+        peer_count: usize,
+    }
+
     #[derive(Debug, Clone, Copy)]
     struct ViewportInput {
         kind: u8,
@@ -134,6 +180,60 @@ mod ffi {
         fn canvas_start_connect(self: &mut GnosisHost) -> bool;
         fn canvas_zoom(self: &mut GnosisHost, delta: f32);
         fn canvas_fit_all(self: &mut GnosisHost);
+
+        fn quick_open(self: &mut GnosisHost, mode: &str);
+        fn quick_close(self: &mut GnosisHost);
+        fn quick_is_open(self: &GnosisHost) -> bool;
+        fn quick_mode_str(self: &GnosisHost) -> String;
+        fn quick_set_query(self: &mut GnosisHost, query: &str);
+        fn quick_select_next(self: &mut GnosisHost);
+        fn quick_select_prev(self: &mut GnosisHost);
+        fn quick_items(self: &GnosisHost) -> Vec<QuickItemDto>;
+        fn quick_execute_selected(self: &mut GnosisHost) -> String;
+        fn quick_execute_item(self: &mut GnosisHost, id: &str) -> String;
+
+        fn settings_open(self: &mut GnosisHost);
+        fn settings_close(self: &mut GnosisHost);
+        fn settings_toggle(self: &mut GnosisHost);
+        fn settings_is_open(self: &GnosisHost) -> bool;
+        fn settings_active_tab(self: &GnosisHost) -> i32;
+        fn settings_select_tab(self: &mut GnosisHost, index: i32);
+        fn settings_snapshot(self: &GnosisHost) -> SettingsDto;
+        fn settings_adjust_font_size(self: &mut GnosisHost, delta: i32) -> u32;
+        fn settings_adjust_tab_size(self: &mut GnosisHost, delta: i32) -> u32;
+        fn settings_toggle_line_wrapping(self: &mut GnosisHost) -> bool;
+        fn settings_toggle_live_preview(self: &mut GnosisHost) -> bool;
+        fn settings_toggle_compact_mode(self: &mut GnosisHost) -> bool;
+
+        fn grimoire_modal_open(self: &mut GnosisHost);
+        fn grimoire_modal_close(self: &mut GnosisHost);
+        fn grimoire_modal_is_open(self: &GnosisHost) -> bool;
+        fn list_grimoires(self: &GnosisHost) -> Vec<GrimoireDto>;
+        fn switch_grimoire(self: &mut GnosisHost, path: &str) -> bool;
+        fn create_grimoire_in_default(self: &mut GnosisHost, name: &str) -> String;
+
+        fn sticker_modal_open(self: &mut GnosisHost);
+        fn sticker_modal_close(self: &mut GnosisHost);
+        fn sticker_modal_is_open(self: &GnosisHost) -> bool;
+        fn sticker_categories(self: &GnosisHost) -> Vec<String>;
+        fn sticker_search(self: &GnosisHost, query: &str, category: &str) -> Vec<StickerDto>;
+        fn sticker_insert(self: &mut GnosisHost, glyph: &str) -> bool;
+
+        fn sync_open(self: &mut GnosisHost);
+        fn sync_close(self: &mut GnosisHost);
+        fn sync_is_open(self: &GnosisHost) -> bool;
+        fn sync_generate_room(self: &mut GnosisHost) -> String;
+        fn sync_join_room(self: &mut GnosisHost, code: &str, user_name: &str) -> String;
+        fn sync_leave_room(self: &mut GnosisHost);
+        fn sync_status_info(self: &GnosisHost) -> SyncStatusDto;
+
+        fn send_touch_event(
+            self: &mut GnosisHost,
+            kind: u8,
+            finger_id: u64,
+            x: f32,
+            y: f32,
+        ) -> bool;
 
         fn send_viewport_input(
             self: &mut GnosisHost,
@@ -435,6 +535,219 @@ impl GnosisHost {
 
     pub fn canvas_fit_all(&mut self) {
         self.inner.canvas_fit_all();
+    }
+
+    pub fn quick_open(&mut self, mode: &str) {
+        self.inner.quick_open(mode);
+    }
+
+    pub fn quick_close(&mut self) {
+        self.inner.quick_close();
+    }
+
+    pub fn quick_is_open(&self) -> bool {
+        self.inner.quick_is_open()
+    }
+
+    pub fn quick_mode_str(&self) -> String {
+        self.inner.quick_mode_str().to_string()
+    }
+
+    pub fn quick_set_query(&mut self, query: &str) {
+        self.inner.quick_set_query(query);
+    }
+
+    pub fn quick_select_next(&mut self) {
+        self.inner.quick_select_next();
+    }
+
+    pub fn quick_select_prev(&mut self) {
+        self.inner.quick_select_prev();
+    }
+
+    pub fn quick_items(&self) -> Vec<ffi::QuickItemDto> {
+        self.inner
+            .quick_items()
+            .into_iter()
+            .map(|q| ffi::QuickItemDto {
+                id: q.id,
+                title: q.title,
+                subtitle: q.subtitle,
+                icon: q.icon,
+                action_id: q.action_id,
+                is_selected: q.is_selected,
+            })
+            .collect()
+    }
+
+    pub fn quick_execute_selected(&mut self) -> String {
+        self.inner.quick_execute_selected()
+    }
+
+    pub fn quick_execute_item(&mut self, id: &str) -> String {
+        self.inner.quick_execute_item(id)
+    }
+
+    pub fn settings_open(&mut self) {
+        self.inner.settings_open();
+    }
+
+    pub fn settings_close(&mut self) {
+        self.inner.settings_close();
+    }
+
+    pub fn settings_toggle(&mut self) {
+        self.inner.settings_toggle();
+    }
+
+    pub fn settings_is_open(&self) -> bool {
+        self.inner.settings_is_open()
+    }
+
+    pub fn settings_active_tab(&self) -> i32 {
+        self.inner.settings_active_tab()
+    }
+
+    pub fn settings_select_tab(&mut self, index: i32) {
+        self.inner.settings_select_tab(index);
+    }
+
+    pub fn settings_snapshot(&self) -> ffi::SettingsDto {
+        let s = self.inner.settings_snapshot();
+        ffi::SettingsDto {
+            font_size: s.font_size,
+            tab_size: s.tab_size,
+            line_wrapping: s.line_wrapping,
+            default_live_preview: s.default_live_preview,
+            compact_mode: s.compact_mode,
+            confirm_before_delete: s.confirm_before_delete,
+            renderer_mode: s.renderer_mode,
+            theme_name: s.theme_name,
+            version: s.version,
+        }
+    }
+
+    pub fn settings_adjust_font_size(&mut self, delta: i32) -> u32 {
+        self.inner.settings_adjust_font_size(delta)
+    }
+
+    pub fn settings_adjust_tab_size(&mut self, delta: i32) -> u32 {
+        self.inner.settings_adjust_tab_size(delta)
+    }
+
+    pub fn settings_toggle_line_wrapping(&mut self) -> bool {
+        self.inner.settings_toggle_line_wrapping()
+    }
+
+    pub fn settings_toggle_live_preview(&mut self) -> bool {
+        self.inner.settings_toggle_live_preview()
+    }
+
+    pub fn settings_toggle_compact_mode(&mut self) -> bool {
+        self.inner.settings_toggle_compact_mode()
+    }
+
+    pub fn grimoire_modal_open(&mut self) {
+        self.inner.grimoire_modal_open();
+    }
+
+    pub fn grimoire_modal_close(&mut self) {
+        self.inner.grimoire_modal_close();
+    }
+
+    pub fn grimoire_modal_is_open(&self) -> bool {
+        self.inner.grimoire_modal_is_open()
+    }
+
+    pub fn list_grimoires(&self) -> Vec<ffi::GrimoireDto> {
+        self.inner
+            .list_grimoires()
+            .into_iter()
+            .map(|g| ffi::GrimoireDto {
+                name: g.name,
+                path: g.path,
+                is_active: g.is_active,
+            })
+            .collect()
+    }
+
+    pub fn switch_grimoire(&mut self, path: &str) -> bool {
+        self.inner.switch_grimoire(path)
+    }
+
+    pub fn create_grimoire_in_default(&mut self, name: &str) -> String {
+        self.inner.create_grimoire_in_default(name)
+    }
+
+    pub fn sticker_modal_open(&mut self) {
+        self.inner.sticker_modal_open();
+    }
+
+    pub fn sticker_modal_close(&mut self) {
+        self.inner.sticker_modal_close();
+    }
+
+    pub fn sticker_modal_is_open(&self) -> bool {
+        self.inner.sticker_modal_is_open()
+    }
+
+    pub fn sticker_categories(&self) -> Vec<String> {
+        self.inner.sticker_categories()
+    }
+
+    pub fn sticker_search(&self, query: &str, category: &str) -> Vec<ffi::StickerDto> {
+        self.inner
+            .sticker_search(query, category)
+            .into_iter()
+            .map(|s| ffi::StickerDto {
+                id: s.id,
+                name: s.name,
+                category: s.category,
+                glyph: s.glyph,
+            })
+            .collect()
+    }
+
+    pub fn sticker_insert(&mut self, glyph: &str) -> bool {
+        self.inner.sticker_insert(glyph)
+    }
+
+    pub fn sync_open(&mut self) {
+        self.inner.sync_open();
+    }
+
+    pub fn sync_close(&mut self) {
+        self.inner.sync_close();
+    }
+
+    pub fn sync_is_open(&self) -> bool {
+        self.inner.sync_is_open()
+    }
+
+    pub fn sync_generate_room(&mut self) -> String {
+        self.inner.sync_generate_room()
+    }
+
+    pub fn sync_join_room(&mut self, code: &str, user_name: &str) -> String {
+        self.inner.sync_join_room(code, user_name)
+    }
+
+    pub fn sync_leave_room(&mut self) {
+        self.inner.sync_leave_room();
+    }
+
+    pub fn sync_status_info(&self) -> ffi::SyncStatusDto {
+        let s = self.inner.sync_status_info();
+        ffi::SyncStatusDto {
+            room_code: s.room_code,
+            is_connected: s.is_connected,
+            status_message: s.status_message,
+            peer_count: s.peer_count,
+        }
+    }
+
+    pub fn send_touch_event(&mut self, kind: u8, finger_id: u64, x: f32, y: f32) -> bool {
+        self.inner.send_touch_event(kind, finger_id, x, y)
     }
 
     pub fn send_viewport_input(&mut self, tab_id: &str, input: ffi::ViewportInput) -> bool {

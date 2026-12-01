@@ -31,7 +31,11 @@ pub mod touch;
 pub use canvas_view::{CanvasEdgeVisual, CanvasNodeVisual, CanvasViewController};
 pub use document_editor::{DocumentEditor, DocumentKeyOutcome, DocumentThemeColors};
 pub use editor::{EditorController, EditorMode, RenderBlockModel};
-pub use engine::{EngineTabDescriptor, EngineTabKind, EngineViewportInput, GnosisEngine};
+pub use engine::{
+    EngineGrimoireDto, EngineQuickItemDto, EngineSettingsDto, EngineStickerDto,
+    EngineSyncStatusDto, EngineTabDescriptor, EngineTabKind, EngineViewMode, EngineViewportInput,
+    GnosisEngine,
+};
 pub use fuzzy::{fuzzy_match, FuzzyMatch};
 pub use graph_view::{GraphEdgeVisual, GraphNodeVisual, GraphViewController, PhysicsStatus};
 pub use grimoire::{GrimoireInfo, GrimoireManager};

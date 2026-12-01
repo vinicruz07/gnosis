@@ -205,3 +205,189 @@
     border-width: 1px;
     font-size: 13px;
 }
+
+/* Modais Fase 26 */
+.modal-wide {
+    width: 540px;
+    max-height: 520px;
+}
+
+.modal-header {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 8px;
+    border-bottom-width: 1px;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.modal-input {
+    width: 100%;
+    height: 30px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    border-width: 1px;
+    font-size: 13px;
+}
+
+.modal-inline-form {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+}
+
+.modal-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 260px;
+    overflow-y: auto;
+}
+
+.modal-list-item {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.modal-list-item.selected {
+    border-width: 1px;
+}
+
+.settings-tabs {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.settings-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.setting-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    padding: 4px 0;
+}
+
+.setting-ctrl {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+}
+
+.sticker-grid {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-height: 240px;
+    overflow-y: auto;
+}
+
+.sticker-cell {
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    font-size: 18px;
+    cursor: pointer;
+}
+
+.sync-layout {
+    display: flex;
+    flex-direction: row;
+    gap: 14px;
+    align-items: center;
+}
+
+.qr-viewport {
+    width: 160px;
+    height: 160px;
+    flex-shrink: 0;
+    border-radius: 8px;
+}
+
+.sync-controls {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+/* Mobile Responsive (.mobile) & Mobile Drawer */
+.mobile-bottom-bar {
+    display: none;
+    height: 44px;
+    padding: 0 8px;
+    border-top-width: 1px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-around;
+    flex-shrink: 0;
+}
+
+.mob-btn {
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.app-shell.mobile .sidebar {
+    display: none;
+}
+
+.app-shell.mobile .statusbar {
+    display: none;
+}
+
+.app-shell.mobile .mobile-bottom-bar {
+    display: flex;
+}
+
+.mobile-drawer-backdrop {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: #00000090;
+    z-index: 250;
+    display: none;
+    flex-direction: row;
+    justify-content: flex-start;
+}
+
+.mobile-drawer-backdrop.open {
+    display: flex;
+}
+
+.mobile-drawer-panel {
+    width: 280px;
+    height: 100%;
+    padding: 12px;
+    border-right-width: 1px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}

@@ -160,6 +160,11 @@ public:
           renderer_label_(renderer_label) {
         static_sidebar_rcss_ = read_text_file(asset_dir_ + "/sidebar.rcss");
         static_tabbar_rcss_ = read_text_file(asset_dir_ + "/tabbar.rcss");
+        if (doc_) {
+            if (auto* qr = dynamic_cast<gnosis_ui::CustomViewportElement*>(doc_->GetElementById("sync-qr-viewport"))) {
+                qr->set_active_tab_id("__qr__");
+            }
+        }
         bind_static_events();
         apply_theme();
         refresh_all();
@@ -697,8 +702,290 @@ private:
                 refresh_all();
             }
         });
+
+        // Abertura de Settings, Grimorios e Sync pelos botoes do Shell
+        bind_click("btn-settings", [this](Rml::Event&) { open_settings(); });
+        bind_click("btn-grimoire", [this](Rml::Event&) { open_grimoires(); });
+        bind_click("status-sync", [this](Rml::Event&) { open_sync(); });
+
+        // Quick Switcher / Paleta de Comandos
+        bind_click("btn-quick-close", [this](Rml::Event&) {
+            engine_.quick_close();
+            refresh_quick_modal();
+        });
+        if (doc_) {
+            if (auto* qinp = doc_->GetElementById("quick-input")) {
+                auto on_change = std::make_unique<LambdaListener>([this](Rml::Event&) {
+                    if (auto* el = doc_->GetElementById("quick-input")) {
+                        const Rml::String val = el->GetAttribute<Rml::String>("value", "");
+                        engine_.quick_set_query(val);
+                        refresh_quick_list_only();
+                    }
+                });
+                qinp->AddEventListener(Rml::EventId::Change, on_change.get());
+                static_listeners_.push_back(std::move(on_change));
+            }
+        }
+
+        // Settings Modal
+        bind_click("btn-settings-close", [this](Rml::Event&) {
+            engine_.settings_close();
+            refresh_settings_modal();
+        });
+        for (int i = 0; i < 4; ++i) {
+            bind_click("btn-set-tab-" + std::to_string(i), [this, i](Rml::Event&) {
+                engine_.settings_select_tab(i);
+                refresh_settings_modal();
+            });
+        }
+        bind_click("btn-set-font-minus", [this](Rml::Event&) {
+            engine_.settings_adjust_font_size(-1);
+            mark_viewport_dirty();
+            refresh_settings_modal();
+        });
+        bind_click("btn-set-font-plus", [this](Rml::Event&) {
+            engine_.settings_adjust_font_size(1);
+            mark_viewport_dirty();
+            refresh_settings_modal();
+        });
+        bind_click("btn-set-tab-minus", [this](Rml::Event&) {
+            engine_.settings_adjust_tab_size(-1);
+            refresh_settings_modal();
+        });
+        bind_click("btn-set-tab-plus", [this](Rml::Event&) {
+            engine_.settings_adjust_tab_size(1);
+            refresh_settings_modal();
+        });
+        bind_click("btn-set-wrap", [this](Rml::Event&) {
+            engine_.settings_toggle_line_wrapping();
+            refresh_settings_modal();
+        });
+        bind_click("btn-set-live", [this](Rml::Event&) {
+            engine_.settings_toggle_live_preview();
+            refresh_settings_modal();
+        });
+        bind_click("btn-set-compact", [this](Rml::Event&) {
+            engine_.settings_toggle_compact_mode();
+            update_responsive_layout(last_win_w_);
+            refresh_settings_modal();
+        });
+        bind_click("btn-set-confirm-del", [this](Rml::Event&) {
+            engine_.set_confirm_before_delete(!engine_.confirm_before_delete());
+            refresh_settings_modal();
+        });
+        bind_click("btn-set-theme", [this](Rml::Event&) {
+            cycle_theme();
+            refresh_settings_modal();
+        });
+        bind_click("btn-set-renderer", [this](Rml::Event&) {
+            const std::string cur(engine_.renderer_preference());
+            const std::string next = (cur == "auto") ? "gpu" : (cur == "gpu" ? "software" : "auto");
+            engine_.set_renderer_preference(next);
+            refresh_statusbar();
+            refresh_settings_modal();
+        });
+
+        // Grimoire Modal
+        bind_click("btn-grimoire-close", [this](Rml::Event&) {
+            engine_.grimoire_modal_close();
+            refresh_grimoire_modal();
+        });
+        bind_click("btn-grimoire-create", [this](Rml::Event&) {
+            if (auto* inp = doc_->GetElementById("grimoire-new-name")) {
+                const Rml::String name = inp->GetAttribute<Rml::String>("value", "");
+                const std::string err(engine_.create_grimoire_in_default(name));
+                if (auto* fb = doc_->GetElementById("grimoire-feedback")) {
+                    fb->SetInnerRML(err.empty() ? "Grimorio criado e ativado." : escape_rml(err));
+                }
+                if (err.empty()) {
+                    inp->SetAttribute("value", "");
+                    refresh_all();
+                }
+                refresh_grimoire_modal();
+            }
+        });
+
+        // Sticker Modal
+        bind_click("btn-sticker-close", [this](Rml::Event&) {
+            engine_.sticker_modal_close();
+            refresh_sticker_modal();
+        });
+        if (doc_) {
+            if (auto* sinp = doc_->GetElementById("sticker-search-input")) {
+                auto on_change = std::make_unique<LambdaListener>([this](Rml::Event&) {
+                    refresh_sticker_grid_only();
+                });
+                sinp->AddEventListener(Rml::EventId::Change, on_change.get());
+                static_listeners_.push_back(std::move(on_change));
+            }
+        }
+
+        // Sync P2P Modal
+        bind_click("btn-sync-close", [this](Rml::Event&) {
+            engine_.sync_close();
+            refresh_sync_modal();
+        });
+        bind_click("btn-sync-gen", [this](Rml::Event&) {
+            engine_.sync_generate_room();
+            refresh_sync_modal();
+        });
+        bind_click("btn-sync-join", [this](Rml::Event&) {
+            if (auto* inp = doc_->GetElementById("sync-join-input")) {
+                const Rml::String code = inp->GetAttribute<Rml::String>("value", "");
+                engine_.sync_join_room(code, "Voce");
+                refresh_sync_modal();
+            }
+        });
+        bind_click("btn-sync-leave", [this](Rml::Event&) {
+            engine_.sync_leave_room();
+            refresh_sync_modal();
+        });
+
+        // Mobile Bottom Bar & Drawer
+        bind_click("btn-mob-drawer", [this](Rml::Event&) { open_mobile_drawer(); });
+        bind_click("btn-mob-drawer-close", [this](Rml::Event&) { close_mobile_drawer(); });
+        bind_click("btn-mob-quick", [this](Rml::Event&) { open_quick("files"); });
+        bind_click("btn-mob-graph", [this](Rml::Event&) {
+            if (std::string(engine_.view_mode_str()) == "graph") {
+                engine_.set_view_mode("document");
+            } else {
+                engine_.set_view_mode("graph");
+            }
+            mark_viewport_dirty();
+            refresh_huds();
+        });
+        bind_click("btn-mob-sync", [this](Rml::Event&) { open_sync(); });
+        bind_click("btn-mob-settings", [this](Rml::Event&) { open_settings(); });
     }
 
+public:
+    bool any_modal_open() const {
+        return engine_.quick_is_open()
+            || engine_.settings_is_open()
+            || engine_.grimoire_modal_is_open()
+            || engine_.sticker_modal_is_open()
+            || engine_.sync_is_open()
+            || !pending_delete_path_.empty();
+    }
+
+    void close_all_modals() {
+        engine_.quick_close();
+        engine_.settings_close();
+        engine_.grimoire_modal_close();
+        engine_.sticker_modal_close();
+        engine_.sync_close();
+        close_confirm_delete();
+        close_mobile_drawer();
+        refresh_quick_modal();
+        refresh_settings_modal();
+        refresh_grimoire_modal();
+        refresh_sticker_modal();
+        refresh_sync_modal();
+    }
+
+    void open_quick(const std::string& mode) {
+        close_all_modals();
+        engine_.quick_open(mode);
+        refresh_quick_modal();
+        if (doc_) {
+            if (auto* inp = doc_->GetElementById("quick-input")) {
+                inp->SetAttribute("value", "");
+                inp->Focus();
+            }
+        }
+    }
+
+    void quick_move_selection(int delta) {
+        if (delta > 0) {
+            engine_.quick_select_next();
+        } else if (delta < 0) {
+            engine_.quick_select_prev();
+        }
+        refresh_quick_list_only();
+    }
+
+    void quick_confirm() {
+        const std::string act(engine_.quick_execute_selected());
+        refresh_quick_modal();
+        if (!act.empty()) {
+            refresh_all();
+            refresh_settings_modal();
+            refresh_grimoire_modal();
+            refresh_sticker_modal();
+            refresh_sync_modal();
+        }
+    }
+
+    void open_settings() {
+        close_all_modals();
+        engine_.settings_open();
+        refresh_settings_modal();
+    }
+
+    void toggle_settings() {
+        if (engine_.settings_is_open()) {
+            engine_.settings_close();
+            refresh_settings_modal();
+        } else {
+            open_settings();
+        }
+    }
+
+    void open_grimoires() {
+        close_all_modals();
+        engine_.grimoire_modal_open();
+        refresh_grimoire_modal();
+    }
+
+    void open_stickers() {
+        close_all_modals();
+        engine_.sticker_modal_open();
+        refresh_sticker_modal();
+        if (doc_) {
+            if (auto* inp = doc_->GetElementById("sticker-search-input")) {
+                inp->SetAttribute("value", "");
+                inp->Focus();
+            }
+        }
+    }
+
+    void open_sync() {
+        close_all_modals();
+        engine_.sync_open();
+        refresh_sync_modal();
+    }
+
+    void update_responsive_layout(int win_w) {
+        last_win_w_ = win_w;
+        if (!doc_) {
+            return;
+        }
+        const bool is_mobile = (win_w > 0 && win_w <= 768) || engine_.settings_snapshot().compact_mode;
+        if (auto* root = doc_->GetElementById("app-root")) {
+            root->SetClass("mobile", is_mobile);
+        }
+    }
+
+    void open_mobile_drawer() {
+        if (!doc_) {
+            return;
+        }
+        refresh_mobile_drawer();
+        if (auto* drawer = doc_->GetElementById("mobile-drawer")) {
+            drawer->SetClass("open", true);
+        }
+    }
+
+    void close_mobile_drawer() {
+        if (!doc_) {
+            return;
+        }
+        if (auto* drawer = doc_->GetElementById("mobile-drawer")) {
+            drawer->SetClass("open", false);
+        }
+    }
+
+private:
     void open_context_menu(
         float mx,
         float my,
@@ -758,6 +1045,261 @@ private:
         }
     }
 
+    void refresh_quick_modal() {
+        if (!doc_) {
+            return;
+        }
+        if (auto* modal = doc_->GetElementById("quick-modal")) {
+            modal->SetClass("open", engine_.quick_is_open());
+        }
+        if (auto* title = doc_->GetElementById("quick-title")) {
+            const std::string m(engine_.quick_mode_str());
+            title->SetInnerRML(m == "commands" ? "Paleta de Comandos (Ctrl+P)" : "Quick Switcher (Ctrl+O)");
+        }
+        if (engine_.quick_is_open()) {
+            refresh_quick_list_only();
+        }
+    }
+
+    void refresh_quick_list_only() {
+        if (!doc_) {
+            return;
+        }
+        auto* container = doc_->GetElementById("quick-list");
+        if (!container) {
+            return;
+        }
+        modal_listeners_.clear();
+        const auto items = engine_.quick_items();
+        std::string html;
+        for (const auto& it : items) {
+            const std::string id_str(it.id);
+            const std::string cls = it.is_selected ? "modal-list-item surface selected border-line accent" : "modal-list-item surface";
+            html += "<div class=\"" + cls + "\" data-quick-id=\"" + escape_rml(id_str) + "\">";
+            html += "<span>" + escape_rml(std::string(it.icon)) + " " + escape_rml(std::string(it.title)) + "</span>";
+            html += "<span class=\"text-muted\">" + escape_rml(std::string(it.subtitle)) + "</span>";
+            html += "</div>";
+        }
+        container->SetInnerRML(html);
+        for (int i = 0; i < container->GetNumChildren(); ++i) {
+            auto* child = container->GetChild(i);
+            const Rml::String qid = child->GetAttribute<Rml::String>("data-quick-id", "");
+            auto listener = std::make_unique<LambdaListener>([this, qid](Rml::Event&) {
+                engine_.quick_execute_item(qid);
+                refresh_quick_modal();
+                refresh_all();
+                refresh_settings_modal();
+                refresh_grimoire_modal();
+                refresh_sticker_modal();
+                refresh_sync_modal();
+            });
+            child->AddEventListener(Rml::EventId::Click, listener.get());
+            modal_listeners_.push_back(std::move(listener));
+        }
+    }
+
+    void refresh_settings_modal() {
+        if (!doc_) {
+            return;
+        }
+        const bool open = engine_.settings_is_open();
+        if (auto* modal = doc_->GetElementById("settings-modal")) {
+            modal->SetClass("open", open);
+        }
+        if (!open) {
+            return;
+        }
+        const int tab = engine_.settings_active_tab();
+        for (int i = 0; i < 4; ++i) {
+            if (auto* el = doc_->GetElementById("btn-set-tab-" + std::to_string(i))) {
+                el->SetClass("accent", i == tab);
+                el->SetClass("text-secondary", i != tab);
+            }
+        }
+        const auto s = engine_.settings_snapshot();
+        if (auto* el = doc_->GetElementById("set-font-val")) el->SetInnerRML(std::to_string(s.font_size));
+        if (auto* el = doc_->GetElementById("set-tab-val")) el->SetInnerRML(std::to_string(s.tab_size));
+        if (auto* el = doc_->GetElementById("btn-set-wrap")) el->SetInnerRML(s.line_wrapping ? "Ativada" : "Desativada");
+        if (auto* el = doc_->GetElementById("btn-set-live")) el->SetInnerRML(s.default_live_preview ? "Ativado" : "Desativado");
+        if (auto* el = doc_->GetElementById("btn-set-compact")) el->SetInnerRML(s.compact_mode ? "Ativado" : "Desativado");
+        if (auto* el = doc_->GetElementById("btn-set-confirm-del")) el->SetInnerRML(s.confirm_before_delete ? "Ativada" : "Desativada");
+        if (auto* el = doc_->GetElementById("btn-set-theme")) el->SetInnerRML(escape_rml(std::string(s.theme_name)));
+        if (auto* el = doc_->GetElementById("btn-set-renderer")) el->SetInnerRML(escape_rml(std::string(s.renderer_mode)));
+        if (auto* el = doc_->GetElementById("set-version")) el->SetInnerRML(escape_rml(std::string(s.version)));
+    }
+
+    void refresh_grimoire_modal() {
+        if (!doc_) {
+            return;
+        }
+        const bool open = engine_.grimoire_modal_is_open();
+        if (auto* modal = doc_->GetElementById("grimoire-modal")) {
+            modal->SetClass("open", open);
+        }
+        if (!open) {
+            return;
+        }
+        auto* container = doc_->GetElementById("grimoire-list");
+        if (!container) {
+            return;
+        }
+        modal_listeners_.clear();
+        const auto grimoires = engine_.list_grimoires();
+        std::string html;
+        for (const auto& g : grimoires) {
+            const std::string cls = g.is_active ? "modal-list-item surface selected border-line accent" : "modal-list-item surface";
+            html += "<div class=\"" + cls + "\" data-grim-path=\"" + escape_rml(std::string(g.path)) + "\">";
+            html += "<span>" + escape_rml(std::string(g.name)) + (g.is_active ? " (ativo)" : "") + "</span>";
+            html += "<span class=\"text-muted\">" + escape_rml(std::string(g.path)) + "</span>";
+            html += "</div>";
+        }
+        container->SetInnerRML(html);
+        for (int i = 0; i < container->GetNumChildren(); ++i) {
+            auto* child = container->GetChild(i);
+            const Rml::String path = child->GetAttribute<Rml::String>("data-grim-path", "");
+            auto listener = std::make_unique<LambdaListener>([this, path](Rml::Event&) {
+                if (engine_.switch_grimoire(path)) {
+                    refresh_all();
+                    refresh_grimoire_modal();
+                }
+            });
+            child->AddEventListener(Rml::EventId::Click, listener.get());
+            modal_listeners_.push_back(std::move(listener));
+        }
+    }
+
+    void refresh_sticker_modal() {
+        if (!doc_) {
+            return;
+        }
+        const bool open = engine_.sticker_modal_is_open();
+        if (auto* modal = doc_->GetElementById("sticker-modal")) {
+            modal->SetClass("open", open);
+        }
+        if (!open) {
+            return;
+        }
+        if (auto* cats_el = doc_->GetElementById("sticker-cats")) {
+            sticker_cat_listeners_.clear();
+            const auto cats = engine_.sticker_categories();
+            std::string html = "<span class=\"hud-btn surface " + std::string(sticker_category_.empty() ? "accent" : "text-secondary") + "\" data-cat=\"\">Todas</span>";
+            for (const auto& c : cats) {
+                const std::string cs(c);
+                const bool active = (cs == sticker_category_);
+                html += "<span class=\"hud-btn surface " + std::string(active ? "accent" : "text-secondary") + "\" data-cat=\"" + escape_rml(cs) + "\">" + escape_rml(cs) + "</span>";
+            }
+            cats_el->SetInnerRML(html);
+            for (int i = 0; i < cats_el->GetNumChildren(); ++i) {
+                auto* ch = cats_el->GetChild(i);
+                const Rml::String cat = ch->GetAttribute<Rml::String>("data-cat", "");
+                auto listener = std::make_unique<LambdaListener>([this, cat](Rml::Event&) {
+                    sticker_category_ = cat;
+                    refresh_sticker_modal();
+                });
+                ch->AddEventListener(Rml::EventId::Click, listener.get());
+                sticker_cat_listeners_.push_back(std::move(listener));
+            }
+        }
+        refresh_sticker_grid_only();
+    }
+
+    void refresh_sticker_grid_only() {
+        if (!doc_) {
+            return;
+        }
+        auto* grid = doc_->GetElementById("sticker-grid");
+        if (!grid) {
+            return;
+        }
+        modal_listeners_.clear();
+        std::string query;
+        if (auto* sinp = doc_->GetElementById("sticker-search-input")) {
+            query = sinp->GetAttribute<Rml::String>("value", "");
+        }
+        const auto items = engine_.sticker_search(query, sticker_category_);
+        std::string html;
+        for (const auto& s : items) {
+            html += "<span class=\"sticker-cell surface\" title=\"" + escape_rml(std::string(s.name)) + "\" data-glyph=\"" + escape_rml(std::string(s.glyph)) + "\">" + escape_rml(std::string(s.glyph)) + "</span>";
+        }
+        grid->SetInnerRML(html);
+        for (int i = 0; i < grid->GetNumChildren(); ++i) {
+            auto* child = grid->GetChild(i);
+            const Rml::String glyph = child->GetAttribute<Rml::String>("data-glyph", "");
+            auto listener = std::make_unique<LambdaListener>([this, glyph](Rml::Event&) {
+                if (engine_.sticker_insert(glyph)) {
+                    refresh_sticker_modal();
+                    mark_viewport_dirty();
+                    refresh_statusbar();
+                }
+            });
+            child->AddEventListener(Rml::EventId::Click, listener.get());
+            modal_listeners_.push_back(std::move(listener));
+        }
+    }
+
+    void refresh_sync_modal() {
+        if (!doc_) {
+            return;
+        }
+        const bool open = engine_.sync_is_open();
+        if (auto* modal = doc_->GetElementById("sync-modal")) {
+            modal->SetClass("open", open);
+        }
+        if (!open) {
+            return;
+        }
+        const auto st = engine_.sync_status_info();
+        if (auto* code = doc_->GetElementById("sync-room-code")) {
+            code->SetInnerRML(st.room_code.empty() ? "---" : escape_rml(std::string(st.room_code)));
+        }
+        if (auto* msg = doc_->GetElementById("sync-status-msg")) {
+            msg->SetInnerRML(escape_rml(std::string(st.status_message)));
+        }
+        if (auto* qr = dynamic_cast<gnosis_ui::CustomViewportElement*>(doc_->GetElementById("sync-qr-viewport"))) {
+            qr->set_active_tab_id("__qr__");
+            qr->mark_dirty();
+        }
+    }
+
+    void refresh_mobile_drawer() {
+        if (!doc_) {
+            return;
+        }
+        auto* container = doc_->GetElementById("mobile-drawer-tree");
+        if (!container) {
+            return;
+        }
+        drawer_listeners_.clear();
+        const auto items = engine_.visible_tree_items();
+        std::string html;
+        for (const auto& item : items) {
+            const std::string path_str(item.path);
+            const std::string name_str(item.name);
+            html += "<div class=\"modal-list-item surface\" data-mob-path=\"" + escape_rml(path_str) + "\" data-mob-folder=\"" + std::string(item.is_folder ? "1" : "0") + "\">";
+            html += "<span>" + std::string(item.is_folder ? "[D] " : "") + escape_rml(name_str) + "</span>";
+            html += "</div>";
+        }
+        container->SetInnerRML(html);
+        for (int i = 0; i < container->GetNumChildren(); ++i) {
+            auto* child = container->GetChild(i);
+            const Rml::String path = child->GetAttribute<Rml::String>("data-mob-path", "");
+            const bool is_folder = child->GetAttribute<Rml::String>("data-mob-folder", "0") == "1";
+            auto listener = std::make_unique<LambdaListener>([this, path, is_folder](Rml::Event&) {
+                if (is_folder) {
+                    engine_.toggle_folder(path);
+                    refresh_mobile_drawer();
+                    refresh_sidebar();
+                } else {
+                    engine_.open_note_tab(path);
+                    close_mobile_drawer();
+                    refresh_all();
+                }
+            });
+            child->AddEventListener(Rml::EventId::Click, listener.get());
+            drawer_listeners_.push_back(std::move(listener));
+        }
+    }
+
     gnosis::GnosisHost& engine_;
     Rml::ElementDocument* doc_;
     std::string asset_dir_;
@@ -770,11 +1312,16 @@ private:
     std::string ctx_folder_prefix_;
     std::string pending_delete_path_;
     std::string active_tab_id_;
+    std::string sticker_category_;
+    int last_win_w_ = 1280;
     bool dont_ask_again_ = false;
 
     std::vector<std::unique_ptr<LambdaListener>> static_listeners_;
     std::vector<std::unique_ptr<LambdaListener>> tree_listeners_;
     std::vector<std::unique_ptr<LambdaListener>> tab_listeners_;
+    std::vector<std::unique_ptr<LambdaListener>> modal_listeners_;
+    std::vector<std::unique_ptr<LambdaListener>> sticker_cat_listeners_;
+    std::vector<std::unique_ptr<LambdaListener>> drawer_listeners_;
 };
 
 void load_default_fonts() {
@@ -851,6 +1398,29 @@ int main(int argc, char* argv[]) {
         const bool rendered_mem = engine->render_software_viewport(tab_id, 640, 360, 0.016f, mem_rgba);
         engine->set_view_mode("document");
 
+        // Fase 26: Validacao headless dos modais, QR RGBA8 e Touch
+        engine->quick_open("files");
+        const size_t quick_cnt = engine->quick_items().size();
+        engine->quick_close();
+
+        engine->settings_open();
+        const uint32_t new_font = engine->settings_adjust_font_size(1);
+        engine->settings_close();
+
+        engine->sticker_modal_open();
+        const size_t sticker_cnt = engine->sticker_search("", "").size();
+        engine->sticker_modal_close();
+
+        engine->sync_open();
+        const std::string room_code(engine->sync_generate_room());
+        rust::Vec<std::uint8_t> qr_rgba;
+        const bool rendered_qr = engine->render_software_viewport("__qr__", 160, 160, 0.016f, qr_rgba);
+        engine->sync_close();
+
+        const bool touch_ok = engine->send_touch_event(0, 1, 100.0f, 100.0f)
+                           && engine->send_touch_event(1, 1, 120.0f, 110.0f)
+                           && engine->send_touch_event(2, 1, 120.0f, 110.0f);
+
         std::cout << "[Gnosis C++ Shell] Vault: " << vault_name
                   << " | Tabs: " << initial_tabs
                   << " | Tree items: " << initial_tree << "\n";
@@ -861,7 +1431,13 @@ int main(int argc, char* argv[]) {
                   << " | Graph: " << (rendered_graph ? graph_rgba.size() : 0)
                   << " | Membrane: " << (rendered_mem ? mem_rgba.size() : 0)
                   << " | Ctrl+E: " << (source_on ? "ok" : "fail") << "\n";
-        return (!rml.empty() && initial_tabs > 0 && initial_tree > 0 && rendered_doc && rendered_graph && rendered_mem && source_on) ? 0 : 1;
+        std::cout << "[Gnosis C++ Modals] Quick: " << quick_cnt
+                  << " | Font: " << new_font
+                  << " | Stickers: " << sticker_cnt
+                  << " | Room: " << room_code
+                  << " | QR: " << (rendered_qr ? qr_rgba.size() : 0)
+                  << " | Touch: " << (touch_ok ? "ok" : "fail") << "\n";
+        return (!rml.empty() && initial_tabs > 0 && initial_tree > 0 && rendered_doc && rendered_graph && rendered_mem && source_on && quick_cnt > 0 && sticker_cnt > 0 && rendered_qr && touch_ok) ? 0 : 1;
     }
 
     if (!SDL_Init(SDL_INIT_VIDEO)) {
@@ -920,6 +1496,7 @@ int main(int argc, char* argv[]) {
     std::unique_ptr<GnosisShell> shell;
     if (doc) {
         shell = std::make_unique<GnosisShell>(*engine, doc, asset_dir, renderer_label);
+        shell->update_responsive_layout(win_w);
         doc->Show();
     }
 
@@ -933,7 +1510,20 @@ int main(int argc, char* argv[]) {
                 running = false;
                 break;
             }
-            if (event.type == SDL_EVENT_TEXT_INPUT && shell) {
+            if (event.type == SDL_EVENT_WINDOW_RESIZED && shell) {
+                SDL_GetWindowSizeInPixels(window, &win_w, &win_h);
+                shell->update_responsive_layout(win_w);
+            }
+            if ((event.type == SDL_EVENT_FINGER_DOWN || event.type == SDL_EVENT_FINGER_MOTION || event.type == SDL_EVENT_FINGER_UP) && shell) {
+                const uint8_t kind = (event.type == SDL_EVENT_FINGER_DOWN) ? 0 : (event.type == SDL_EVENT_FINGER_MOTION ? 1 : 2);
+                const float fx = event.tfinger.x * static_cast<float>(win_w);
+                const float fy = event.tfinger.y * static_cast<float>(win_h);
+                if (engine->send_touch_event(kind, static_cast<uint64_t>(event.tfinger.fingerID), fx, fy)) {
+                    shell->mark_viewport_dirty();
+                }
+                continue;
+            }
+            if (event.type == SDL_EVENT_TEXT_INPUT && shell && !shell->any_modal_open()) {
                 if (engine->send_viewport_text(shell->active_tab_id(), event.text.text)) {
                     shell->mark_viewport_dirty();
                     shell->refresh_statusbar();
@@ -944,12 +1534,50 @@ int main(int argc, char* argv[]) {
                 const bool ctrl = (event.key.mod & SDL_KMOD_CTRL) != 0;
                 const bool shift = (event.key.mod & SDL_KMOD_SHIFT) != 0;
                 const bool alt = (event.key.mod & SDL_KMOD_ALT) != 0;
+                if (event.key.key == SDLK_ESCAPE && shell->any_modal_open()) {
+                    shell->close_all_modals();
+                    continue;
+                }
+                if (ctrl && event.key.key == SDLK_O) {
+                    shell->open_quick("files");
+                    continue;
+                }
+                if (ctrl && event.key.key == SDLK_P) {
+                    shell->open_quick("commands");
+                    continue;
+                }
+                if (ctrl && event.key.key == SDLK_COMMA) {
+                    shell->toggle_settings();
+                    continue;
+                }
+                if (ctrl && shift && event.key.key == SDLK_E) {
+                    shell->open_stickers();
+                    continue;
+                }
                 if (ctrl && shift && event.key.key == SDLK_T) {
                     shell->cycle_theme();
                     continue;
                 }
                 if (ctrl && event.key.key == SDLK_E) {
                     shell->toggle_editor_mode();
+                    continue;
+                }
+                if (engine->quick_is_open()) {
+                    if (event.key.key == SDLK_DOWN) {
+                        shell->quick_move_selection(1);
+                        continue;
+                    }
+                    if (event.key.key == SDLK_UP) {
+                        shell->quick_move_selection(-1);
+                        continue;
+                    }
+                    if (event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER) {
+                        shell->quick_confirm();
+                        continue;
+                    }
+                }
+                if (shell->any_modal_open()) {
+                    RmlSDL::InputEventHandler(context, window, event);
                     continue;
                 }
                 if (ctrl && event.key.key == SDLK_V) {
