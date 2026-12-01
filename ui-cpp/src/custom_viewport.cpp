@@ -135,7 +135,14 @@ void CustomViewportElement::ProcessDefaultAction(Rml::Event& event) {
             dirty_ = true;
         }
     } else if (event == Rml::EventId::Mouseup) {
-        dragging_ = false;
+        if (dragging_) {
+            dragging_ = false;
+            shared_host_->send_viewport_input(
+                active_tab_id_,
+                gnosis::ViewportInput{2, local_x, local_y, 0.0f, 0.0f, 0, mods}
+            );
+            dirty_ = true;
+        }
     } else if (event == Rml::EventId::Mousemove) {
         if (dragging_) {
             shared_host_->send_viewport_input(

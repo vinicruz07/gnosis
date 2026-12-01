@@ -33,16 +33,57 @@
                     <span id="btn-forward" class="icon-btn surface" title="Avancar">&gt;</span>
                 </div>
                 <div id="tabs-container" class="tabs-scroll"></div>
+                <span id="btn-graph-view" class="status-pill surface accent" title="Grafo de Conhecimento 2D">Grafo 2D</span>
                 <span id="btn-split-view" class="icon-btn surface" title="Dividir Tela">||</span>
             </div>
 
             <!-- Conteudo do Editor / CustomViewport -->
-            <div id="editor-host" class="editor-host">
+            <div id="editor-host" class="editor-host" style="position: relative;">
                 <div class="editor-header border-line">
                     <span id="active-note-title" class="accent">Gnosis Shell</span>
                     <span id="btn-editor-mode" class="status-pill surface text-secondary">Live Preview (Ctrl+E)</span>
                 </div>
                 <gnosis-viewport id="main-viewport" class="viewport-surface"></gnosis-viewport>
+
+                <!-- HUD Flutuante do Grafo 2D -->
+                <div id="graph-hud" class="hud-bar surface border-line">
+                    <span id="graph-status-pill" class="hud-btn accent">60 FPS</span>
+                    <span id="btn-graph-reheat" class="hud-btn surface text-secondary">Reorganizar</span>
+                    <span id="btn-graph-add" class="hud-btn surface accent">+ No</span>
+                    <span id="btn-graph-connect" class="hud-btn surface text-secondary">Ligar</span>
+                    <span id="btn-graph-unpin" class="hud-btn surface text-secondary">Soltar Pin</span>
+                    <span id="btn-graph-del" class="hud-btn surface status-danger">Excluir</span>
+                    <span id="btn-graph-orphans" class="hud-btn surface text-secondary">Orfaos</span>
+                    <span id="btn-graph-save" class="hud-btn surface status-success">Salvar .grafo</span>
+                    <span id="btn-graph-zoom-in" class="hud-btn surface">+</span>
+                    <span id="btn-graph-zoom-out" class="hud-btn surface">-</span>
+                    <span id="btn-graph-c1" class="color-swatch" style="background-color: #89b4fa;"></span>
+                    <span id="btn-graph-c2" class="color-swatch" style="background-color: #a6e3a1;"></span>
+                    <span id="btn-graph-c3" class="color-swatch" style="background-color: #f9e2af;"></span>
+                    <span id="btn-graph-c4" class="color-swatch" style="background-color: #cba6f7;"></span>
+                    <span id="btn-graph-c5" class="color-swatch" style="background-color: #f38ba8;"></span>
+                    <span id="btn-graph-r-plus" class="hud-btn surface">R+</span>
+                    <span id="btn-graph-r-minus" class="hud-btn surface">R-</span>
+                </div>
+
+                <!-- HUD Flutuante da Membrana -->
+                <div id="membrane-hud" class="hud-bar surface border-line">
+                    <span id="btn-mem-add-card" class="hud-btn surface accent">+ Cartao</span>
+                    <span id="btn-mem-add-note" class="hud-btn surface text-secondary">+ Nota</span>
+                    <span id="btn-mem-connect" class="hud-btn surface text-secondary">Ligar Cartao</span>
+                    <span id="btn-mem-edit" class="hud-btn surface text-secondary">Editar Texto</span>
+                    <span id="btn-mem-del" class="hud-btn surface status-danger">Excluir</span>
+                    <span id="btn-mem-fit" class="hud-btn surface text-secondary">Ajustar</span>
+                    <span id="btn-mem-zoom-in" class="hud-btn surface">+</span>
+                    <span id="btn-mem-zoom-out" class="hud-btn surface">-</span>
+                </div>
+
+                <!-- Barra de Edicao In-Place da Membrana -->
+                <div id="membrane-edit-bar" class="membrane-edit-bar surface border-line">
+                    <input type="text" id="membrane-edit-input" class="membrane-input surface border-line" />
+                    <span id="btn-mem-save-edit" class="btn accent-bg">Salvar</span>
+                    <span id="btn-mem-cancel-edit" class="btn surface text-secondary">Cancelar</span>
+                </div>
             </div>
         </div>
     </div>

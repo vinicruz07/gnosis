@@ -222,10 +222,50 @@ public:
         }
     }
 
+    void refresh_huds() {
+        if (!doc_) {
+            return;
+        }
+        const std::string mode(engine_.view_mode_str());
+        const bool is_graph = (mode == "graph");
+        const bool is_membrane = (mode == "membrane");
+
+        if (auto* gh = doc_->GetElementById("graph-hud")) {
+            gh->SetClass("open", is_graph);
+        }
+        if (auto* mh = doc_->GetElementById("membrane-hud")) {
+            mh->SetClass("open", is_membrane);
+        }
+        if (auto* btn_em = doc_->GetElementById("btn-editor-mode")) {
+            btn_em->SetProperty("display", (is_graph || is_membrane) ? "none" : "inline-block");
+        }
+        if (auto* btn_gv = doc_->GetElementById("btn-graph-view")) {
+            btn_gv->SetClass("active", is_graph);
+        }
+        refresh_graph_status();
+    }
+
+    void refresh_graph_status() {
+        if (!doc_) {
+            return;
+        }
+        if (auto* pill = doc_->GetElementById("graph-status-pill")) {
+            pill->SetInnerRML(engine_.graph_is_sleeping() ? "Auto-Sleep (0% CPU)" : "60 FPS (Ativa)");
+        }
+    }
+
+    void tick_physics() {
+        if (std::string(engine_.view_mode_str()) == "graph" && !engine_.graph_is_sleeping()) {
+            mark_viewport_dirty();
+            refresh_graph_status();
+        }
+    }
+
     void refresh_all() {
         refresh_sidebar();
         refresh_tabs();
         refresh_statusbar();
+        refresh_huds();
     }
 
     void refresh_sidebar() {
@@ -456,6 +496,139 @@ private:
         bind_click("btn-editor-mode", [this](Rml::Event&) {
             toggle_editor_mode();
         });
+        bind_click("btn-graph-view", [this](Rml::Event&) {
+            if (std::string(engine_.view_mode_str()) == "graph") {
+                engine_.set_view_mode("document");
+            } else {
+                engine_.set_view_mode("graph");
+            }
+            mark_viewport_dirty();
+            refresh_huds();
+        });
+
+        // Botoes do HUD do Grafo 2D
+        bind_click("btn-graph-reheat", [this](Rml::Event& ev) {
+            ev.StopPropagation();
+            engine_.graph_reheat();
+            mark_viewport_dirty();
+            refresh_graph_status();
+        });
+        bind_click("btn-graph-add", [this](Rml::Event& ev) {
+            ev.StopPropagation();
+            engine_.graph_add_node();
+            mark_viewport_dirty();
+            refresh_graph_status();
+        });
+        bind_click("btn-graph-connect", [this](Rml::Event& ev) {
+            ev.StopPropagation();
+            engine_.graph_start_connect();
+            mark_viewport_dirty();
+        });
+        bind_click("btn-graph-unpin", [this](Rml::Event& ev) {
+            ev.StopPropagation();
+            engine_.graph_unpin_selected();
+            mark_viewport_dirty();
+        });
+        bind_click("btn-graph-del", [this](Rml::Event& ev) {
+            ev.StopPropagation();
+            engine_.graph_delete_selected();
+            mark_viewport_dirty();
+        });
+        bind_click("btn-graph-orphans", [this](Rml::Event& ev) {
+            ev.StopPropagation();
+            engine_.graph_toggle_hide_orphans();
+            mark_viewport_dirty();
+        });
+        bind_click("btn-graph-save", [this](Rml::Event& ev) {
+            ev.StopPropagation();
+            if (!engine_.graph_save_grafo().empty()) {
+                refresh_sidebar();
+            }
+        });
+        bind_click("btn-graph-zoom-in", [this](Rml::Event& ev) {
+            ev.StopPropagation();
+            engine_.graph_zoom(1.0f);
+            mark_viewport_dirty();
+        });
+        bind_click("btn-graph-zoom-out", [this](Rml::Event& ev) {
+            ev.StopPropagation();
+            engine_.graph_zoom(-1.0f);
+            mark_viewport_dirty();
+        });
+        bind_click("btn-graph-c1", [this](Rml::Event& ev) { ev.StopPropagation(); engine_.graph_set_selected_color("#89b4fa"); mark_viewport_dirty(); });
+        bind_click("btn-graph-c2", [this](Rml::Event& ev) { ev.StopPropagation(); engine_.graph_set_selected_color("#a6e3a1"); mark_viewport_dirty(); });
+        bind_click("btn-graph-c3", [this](Rml::Event& ev) { ev.StopPropagation(); engine_.graph_set_selected_color("#f9e2af"); mark_viewport_dirty(); });
+        bind_click("btn-graph-c4", [this](Rml::Event& ev) { ev.StopPropagation(); engine_.graph_set_selected_color("#cba6f7"); mark_viewport_dirty(); });
+        bind_click("btn-graph-c5", [this](Rml::Event& ev) { ev.StopPropagation(); engine_.graph_set_selected_color("#f38ba8"); mark_viewport_dirty(); });
+        bind_click("btn-graph-r-plus", [this](Rml::Event& ev) { ev.StopPropagation(); engine_.graph_adjust_selected_radius(3.0f); mark_viewport_dirty(); });
+        bind_click("btn-graph-r-minus", [this](Rml::Event& ev) { ev.StopPropagation(); engine_.graph_adjust_selected_radius(-3.0f); mark_viewport_dirty(); });
+
+        // Botoes do HUD da Membrana
+        bind_click("btn-mem-add-card", [this](Rml::Event& ev) {
+            ev.StopPropagation();
+            engine_.canvas_add_text_card();
+            mark_viewport_dirty();
+        });
+        bind_click("btn-mem-add-note", [this](Rml::Event& ev) {
+            ev.StopPropagation();
+            engine_.canvas_add_note_card("");
+            mark_viewport_dirty();
+        });
+        bind_click("btn-mem-connect", [this](Rml::Event& ev) {
+            ev.StopPropagation();
+            engine_.canvas_start_connect();
+            mark_viewport_dirty();
+        });
+        bind_click("btn-mem-del", [this](Rml::Event& ev) {
+            ev.StopPropagation();
+            engine_.canvas_delete_selected();
+            mark_viewport_dirty();
+        });
+        bind_click("btn-mem-fit", [this](Rml::Event& ev) {
+            ev.StopPropagation();
+            engine_.canvas_fit_all();
+            mark_viewport_dirty();
+        });
+        bind_click("btn-mem-zoom-in", [this](Rml::Event& ev) {
+            ev.StopPropagation();
+            engine_.canvas_zoom(1.0f);
+            mark_viewport_dirty();
+        });
+        bind_click("btn-mem-zoom-out", [this](Rml::Event& ev) {
+            ev.StopPropagation();
+            engine_.canvas_zoom(-1.0f);
+            mark_viewport_dirty();
+        });
+        bind_click("btn-mem-edit", [this](Rml::Event& ev) {
+            ev.StopPropagation();
+            if (engine_.canvas_selected_node_id().empty()) {
+                return;
+            }
+            if (auto* bar = doc_->GetElementById("membrane-edit-bar")) {
+                bar->SetClass("open", true);
+            }
+            if (auto* inp = doc_->GetElementById("membrane-edit-input")) {
+                inp->SetAttribute("value", std::string(engine_.canvas_selected_node_text()));
+                inp->Focus();
+            }
+        });
+        bind_click("btn-mem-save-edit", [this](Rml::Event& ev) {
+            ev.StopPropagation();
+            if (auto* inp = doc_->GetElementById("membrane-edit-input")) {
+                const Rml::String val = inp->GetAttribute<Rml::String>("value", "");
+                engine_.canvas_update_selected_text(val);
+            }
+            if (auto* bar = doc_->GetElementById("membrane-edit-bar")) {
+                bar->SetClass("open", false);
+            }
+            mark_viewport_dirty();
+        });
+        bind_click("btn-mem-cancel-edit", [this](Rml::Event& ev) {
+            ev.StopPropagation();
+            if (auto* bar = doc_->GetElementById("membrane-edit-bar")) {
+                bar->SetClass("open", false);
+            }
+        });
 
         // Fecha menu de contexto ao clicar em qualquer outro lugar do app
         bind_click("app-root", [this](Rml::Event&) {
@@ -663,10 +836,20 @@ int main(int argc, char* argv[]) {
 
         rust::Vec<std::uint8_t> rgba;
         const std::string tab_id = initial_tabs > 0 ? std::string(engine->list_tabs()[0].id) : "";
-        const bool rendered = engine->render_software_viewport(tab_id, 640, 360, 0.016f, rgba);
+        const bool rendered_doc = engine->render_software_viewport(tab_id, 640, 360, 0.016f, rgba);
         engine->toggle_editor_mode();
         const bool source_on = engine->is_source_mode();
         engine->toggle_editor_mode();
+
+        engine->set_view_mode("graph");
+        rust::Vec<std::uint8_t> graph_rgba;
+        const bool rendered_graph = engine->render_software_viewport(tab_id, 640, 360, 0.016f, graph_rgba);
+
+        engine->set_view_mode("membrane");
+        engine->canvas_add_text_card();
+        rust::Vec<std::uint8_t> mem_rgba;
+        const bool rendered_mem = engine->render_software_viewport(tab_id, 640, 360, 0.016f, mem_rgba);
+        engine->set_view_mode("document");
 
         std::cout << "[Gnosis C++ Shell] Vault: " << vault_name
                   << " | Tabs: " << initial_tabs
@@ -674,9 +857,11 @@ int main(int argc, char* argv[]) {
         std::cout << "[Gnosis C++ Shell] Sidebar toggle: " << (collapsed ? "ok" : "fail")
                   << " | SplitView: " << (split_on ? "on" : "off")
                   << " | app.rml: " << rml.size() << " bytes\n";
-        std::cout << "[Gnosis C++ Viewport] Render RGBA8: " << (rendered ? rgba.size() : 0)
-                  << " bytes | Ctrl+E SourceMode: " << (source_on ? "ok" : "fail") << "\n";
-        return (!rml.empty() && initial_tabs > 0 && initial_tree > 0 && rendered && source_on) ? 0 : 1;
+        std::cout << "[Gnosis C++ Viewport] Doc: " << (rendered_doc ? rgba.size() : 0)
+                  << " | Graph: " << (rendered_graph ? graph_rgba.size() : 0)
+                  << " | Membrane: " << (rendered_mem ? mem_rgba.size() : 0)
+                  << " | Ctrl+E: " << (source_on ? "ok" : "fail") << "\n";
+        return (!rml.empty() && initial_tabs > 0 && initial_tree > 0 && rendered_doc && rendered_graph && rendered_mem && source_on) ? 0 : 1;
     }
 
     if (!SDL_Init(SDL_INIT_VIDEO)) {
@@ -824,6 +1009,9 @@ int main(int argc, char* argv[]) {
             }
         }
 
+        if (shell) {
+            shell->tick_physics();
+        }
         context->Update();
 
         SDL_SetRenderDrawColor(renderer, 17, 17, 22, 255);

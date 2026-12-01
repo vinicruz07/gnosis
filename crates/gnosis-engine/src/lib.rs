@@ -10,6 +10,7 @@
 #![deny(clippy::expect_used)]
 #![deny(clippy::panic)]
 
+pub mod canvas_renderer;
 pub mod canvas_view;
 pub mod document_editor;
 pub mod editor;

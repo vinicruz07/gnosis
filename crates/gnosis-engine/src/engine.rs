@@ -4,6 +4,7 @@
 //! grafo 2D, membrana (`.canvas`/`.membrana`), temas dinâmicos, configurações,
 //! busca rápida e sincronização P2P, sem nenhuma dependência de toolkit visual.
 
+use crate::canvas_renderer::{CanvasPalette, SoftwareCanvas2D};
 use crate::canvas_view::CanvasViewController;
 use crate::document_editor::{DocumentEditor, DocumentKeyOutcome, DocumentThemeColors};
 use crate::editor::EditorController;
@@ -60,6 +61,14 @@ pub struct EngineViewportInput {
     pub modifiers: u8,
 }
 
+/// Modo ativo do `CustomViewport` principal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EngineViewMode {
+    Document,
+    Graph,
+    Membrane,
+}
+
 /// Motor central headless do Gnosis (100% Safe Rust).
 pub struct GnosisEngine {
     pub theme_mgr: ThemeManager,
@@ -74,6 +83,15 @@ pub struct GnosisEngine {
     pub sync_ctrl: SyncDialogController,
     pub graph_ctrl: GraphViewController,
     pub canvas_ctrl: CanvasViewController,
+    pub canvas_renderer: SoftwareCanvas2D,
+    pub view_mode: EngineViewMode,
+    pub last_viewport_w: f32,
+    pub last_viewport_h: f32,
+    pub last_mouse_x: f32,
+    pub last_mouse_y: f32,
+    pub graph_selected_node_id: Option<String>,
+    pub graph_connecting_source: Option<String>,
+    pub canvas_connecting_source: Option<String>,
     pub last_action_log: String,
     pub pending_clipboard_out: Option<String>,
 }
@@ -177,7 +195,16 @@ impl GnosisEngine {
             sticker_ctrl: StickerPickerController::new(),
             sync_ctrl: SyncDialogController::new(),
             graph_ctrl,
-            canvas_ctrl: CanvasViewController::new(gnosis_core::CanvasData::default()),
+            canvas_ctrl: CanvasViewController::with_default_demo(),
+            canvas_renderer: SoftwareCanvas2D::new(),
+            view_mode: EngineViewMode::Document,
+            last_viewport_w: 800.0,
+            last_viewport_h: 600.0,
+            last_mouse_x: 0.0,
+            last_mouse_y: 0.0,
+            graph_selected_node_id: None,
+            graph_connecting_source: None,
+            canvas_connecting_source: None,
             last_action_log: String::new(),
             pending_clipboard_out: None,
         }
@@ -233,6 +260,7 @@ impl GnosisEngine {
         self.tab_mgr.open_note_with_icon(path, &clean_name, icon.clone());
 
         if kind == EngineTabKind::Document {
+            self.view_mode = EngineViewMode::Document;
             let content = self
                 .grimoire_mgr
                 .read_entry_text(path)
@@ -241,7 +269,14 @@ impl GnosisEngine {
             self.doc_editor.set_text(&content);
             self.editor_ctrl = EditorController::new(path, &content);
         } else {
+            self.view_mode = EngineViewMode::Membrane;
             self.state.select_note(path, "");
+            if let Some(active) = self.grimoire_mgr.active_grimoire() {
+                let full_path = active.path.join(path);
+                let _ = self.canvas_ctrl.load_from_file(&full_path);
+            } else if let Ok(json) = self.grimoire_mgr.read_entry_text(path) {
+                let _ = self.canvas_ctrl.load_from_json(&json);
+            }
         }
 
         let pane = self.tab_mgr.active_pane();
@@ -616,10 +651,259 @@ impl GnosisEngine {
         if width == 0 || height == 0 {
             return false;
         }
-        self.doc_editor.set_viewport(width as f32, height as f32);
-        let theme = theme_to_document_colors(self.theme_mgr.active_theme());
-        let (rw, rh) = self.doc_editor.render_to_rgba8(theme, out_rgba);
-        rw > 0 && rh > 0
+        self.last_viewport_w = width as f32;
+        self.last_viewport_h = height as f32;
+
+        match self.view_mode {
+            EngineViewMode::Document => {
+                self.doc_editor.set_viewport(width as f32, height as f32);
+                let theme = theme_to_document_colors(self.theme_mgr.active_theme());
+                let (rw, rh) = self.doc_editor.render_to_rgba8(theme, out_rgba);
+                rw > 0 && rh > 0
+            }
+            EngineViewMode::Graph => {
+                if !self.graph_ctrl.is_sleeping() {
+                    self.graph_ctrl.step();
+                }
+                let cx = width as f32 * 0.5;
+                let cy = height as f32 * 0.5;
+                let nodes = self.graph_ctrl.get_visual_nodes(cx, cy);
+                let edges = self.graph_ctrl.get_visual_edges(cx, cy);
+                let palette = theme_to_canvas_palette(self.theme_mgr.active_theme());
+                self.canvas_renderer.render_graph(
+                    width,
+                    height,
+                    &nodes,
+                    &edges,
+                    self.graph_selected_node_id.as_deref(),
+                    self.graph_connecting_source.as_deref(),
+                    palette,
+                    out_rgba,
+                );
+                true
+            }
+            EngineViewMode::Membrane => {
+                let (nodes, edges) = self.canvas_ctrl.to_visual_models();
+                let palette = theme_to_canvas_palette(self.theme_mgr.active_theme());
+                self.canvas_renderer.render_membrane(
+                    width,
+                    height,
+                    &nodes,
+                    &edges,
+                    self.canvas_connecting_source.as_deref(),
+                    palette,
+                    out_rgba,
+                );
+                true
+            }
+        }
+    }
+
+    /// Alterna o modo do viewport (`"document"`, `"graph"`, `"membrane"`).
+    pub fn set_view_mode(&mut self, mode: &str) -> &'static str {
+        self.view_mode = match mode.trim().to_ascii_lowercase().as_str() {
+            "graph" => {
+                self.graph_ctrl.wake_up();
+                EngineViewMode::Graph
+            }
+            "membrane" | "canvas" => EngineViewMode::Membrane,
+            _ => EngineViewMode::Document,
+        };
+        self.view_mode_str()
+    }
+
+    /// Retorna o modo de visualização atual (`"document"`, `"graph"`, `"membrane"`).
+    pub fn view_mode_str(&self) -> &'static str {
+        match self.view_mode {
+            EngineViewMode::Document => "document",
+            EngineViewMode::Graph => "graph",
+            EngineViewMode::Membrane => "membrane",
+        }
+    }
+
+    pub fn graph_is_sleeping(&self) -> bool {
+        self.graph_ctrl.is_sleeping()
+    }
+
+    pub fn graph_reheat(&mut self) {
+        self.graph_ctrl.wake_up();
+        for _ in 0..10 {
+            self.graph_ctrl.step();
+        }
+    }
+
+    pub fn graph_selected_node_id(&self) -> String {
+        self.graph_selected_node_id.clone().unwrap_or_default()
+    }
+
+    pub fn graph_add_node(&mut self) -> String {
+        let idx = self.graph_ctrl.full_graph.all_nodes().len() + 1;
+        let id = format!("conceito_{idx}.md");
+        let label = format!("Conceito {idx}");
+        let _ = self.graph_ctrl.add_custom_node(&id, &label, NodeType::Note);
+        self.graph_selected_node_id = Some(id.clone());
+        self.graph_ctrl.wake_up();
+        id
+    }
+
+    pub fn graph_delete_selected(&mut self) -> bool {
+        if let Some(id) = self.graph_selected_node_id.clone() {
+            let ok = self.graph_ctrl.remove_node(&id);
+            if ok {
+                self.graph_selected_node_id = None;
+                if self.graph_connecting_source.as_deref() == Some(id.as_str()) {
+                    self.graph_connecting_source = None;
+                }
+            }
+            ok
+        } else {
+            false
+        }
+    }
+
+    pub fn graph_toggle_hide_orphans(&mut self) -> bool {
+        let mut f = self.graph_ctrl.filter_config.clone();
+        f.hide_orphans = !f.hide_orphans;
+        let v = f.hide_orphans;
+        self.graph_ctrl.update_filters(f);
+        v
+    }
+
+    pub fn graph_toggle_hide_unresolved(&mut self) -> bool {
+        let mut f = self.graph_ctrl.filter_config.clone();
+        f.hide_unresolved = !f.hide_unresolved;
+        let v = f.hide_unresolved;
+        self.graph_ctrl.update_filters(f);
+        v
+    }
+
+    pub fn graph_unpin_selected(&mut self) -> bool {
+        if let Some(id) = self.graph_selected_node_id.clone() {
+            self.graph_ctrl.unpin_node(&id)
+        } else {
+            false
+        }
+    }
+
+    pub fn graph_start_connect(&mut self) -> bool {
+        if let Some(id) = self.graph_selected_node_id.clone() {
+            self.graph_connecting_source = Some(id);
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn graph_set_selected_color(&mut self, hex: &str) {
+        if let Some(id) = self.graph_selected_node_id.clone() {
+            self.graph_ctrl.set_node_color(&id, hex);
+        }
+    }
+
+    pub fn graph_adjust_selected_radius(&mut self, delta: f32) {
+        if let Some(id) = self.graph_selected_node_id.clone() {
+            self.graph_ctrl.adjust_node_radius(&id, delta);
+        }
+    }
+
+    pub fn graph_zoom(&mut self, delta: f32) {
+        if delta > 0.0 {
+            self.graph_ctrl.zoom_in();
+        } else if delta < 0.0 {
+            self.graph_ctrl.zoom_out();
+        } else {
+            self.graph_ctrl.zoom_reset();
+        }
+    }
+
+    pub fn graph_save_grafo(&mut self) -> String {
+        if let Some(active) = self.grimoire_mgr.active_grimoire() {
+            let path = active.path.join("Grafo Conhecimento.grafo");
+            if self.graph_ctrl.save_to_grafo_file(&path).is_ok() {
+                self.refresh_file_tree();
+                return "Grafo Conhecimento.grafo".to_string();
+            }
+        }
+        String::new()
+    }
+
+    pub fn canvas_selected_node_id(&self) -> String {
+        self.canvas_ctrl.selected_node_id.clone().unwrap_or_default()
+    }
+
+    pub fn canvas_selected_node_text(&self) -> String {
+        let Some(sel) = self.canvas_ctrl.selected_node_id.as_deref() else {
+            return String::new();
+        };
+        let (nodes, _) = self.canvas_ctrl.to_visual_models();
+        nodes
+            .into_iter()
+            .find(|n| n.id == sel)
+            .map(|n| n.content)
+            .unwrap_or_default()
+    }
+
+    pub fn canvas_add_text_card(&mut self) -> String {
+        let id = self.canvas_ctrl.add_text_card("Nova Ideia");
+        let _ = self.canvas_ctrl.save_to_disk();
+        id
+    }
+
+    pub fn canvas_add_note_card(&mut self, path: &str) -> String {
+        let target = if path.is_empty() {
+            self.state
+                .active_note_path
+                .clone()
+                .unwrap_or_else(|| "Nota.md".to_string())
+        } else {
+            path.to_string()
+        };
+        let id = self.canvas_ctrl.add_file_card(&target);
+        let _ = self.canvas_ctrl.save_to_disk();
+        id
+    }
+
+    pub fn canvas_delete_selected(&mut self) -> bool {
+        let removed = self.canvas_ctrl.delete_selected().is_some();
+        if removed {
+            let _ = self.canvas_ctrl.save_to_disk();
+        }
+        removed
+    }
+
+    pub fn canvas_update_selected_text(&mut self, new_text: &str) -> bool {
+        let Some(sel) = self.canvas_ctrl.selected_node_id.clone() else {
+            return false;
+        };
+        let ok = self.canvas_ctrl.apply_node_edit(&sel, new_text);
+        if ok {
+            let _ = self.canvas_ctrl.save_to_disk();
+        }
+        ok
+    }
+
+    pub fn canvas_start_connect(&mut self) -> bool {
+        if let Some(id) = self.canvas_ctrl.selected_node_id.clone() {
+            self.canvas_connecting_source = Some(id);
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn canvas_zoom(&mut self, delta: f32) {
+        if delta > 0.0 {
+            self.canvas_ctrl.zoom_in();
+        } else if delta < 0.0 {
+            self.canvas_ctrl.zoom_out();
+        } else {
+            self.canvas_ctrl.zoom_reset();
+        }
+    }
+
+    pub fn canvas_fit_all(&mut self) {
+        self.canvas_ctrl
+            .fit_all(self.last_viewport_w.max(200.0), self.last_viewport_h.max(200.0));
     }
 
     /// Alterna entre Live Preview (`Reading`) e Fonte Bruta (`Edit`) (`Ctrl+E`).
@@ -671,56 +955,131 @@ impl GnosisEngine {
         let ctrl = (input.modifiers & 2) != 0;
         let alt = (input.modifiers & 4) != 0;
 
-        match input.kind {
-            0 => {
-                // Move
-                self.doc_editor.handle_pointer_move(input.x, input.y);
-                true
-            }
-            1 => {
-                // Down
-                self.doc_editor.handle_pointer_down(input.x, input.y, shift);
-                true
-            }
-            3 => {
-                // Scroll
-                self.doc_editor.scroll_by(input.dy * 28.0);
-                true
-            }
-            4 => {
-                // KeyDown
-                let key_str = match input.button_or_key {
-                    8 => "\u{8}".to_string(),
-                    9 => "\t".to_string(),
-                    13 => "\n".to_string(),
-                    127 => "\u{7f}".to_string(),
-                    0xF700..=0xF72B => {
-                        char::from_u32(input.button_or_key).map(|c| c.to_string()).unwrap_or_default()
+        match self.view_mode {
+            EngineViewMode::Graph => match input.kind {
+                1 => {
+                    self.last_mouse_x = input.x;
+                    self.last_mouse_y = input.y;
+                    let hit = self.graph_ctrl.handle_pointer_down(
+                        input.x,
+                        input.y,
+                        self.last_viewport_w.max(100.0),
+                        self.last_viewport_h.max(100.0),
+                    );
+                    self.graph_selected_node_id = hit.clone();
+                    if let (Some(src), Some(dst)) = (self.graph_connecting_source.take(), hit.as_ref()) {
+                        if src != *dst {
+                            let _ = self.graph_ctrl.connect_nodes(&src, dst);
+                            self.graph_ctrl.wake_up();
+                        }
                     }
-                    other => char::from_u32(other).map(|c| c.to_string()).unwrap_or_default(),
-                };
-                if key_str.is_empty() {
-                    return false;
+                    true
                 }
-                match self.doc_editor.handle_key_event(&key_str, ctrl, shift, alt) {
-                    DocumentKeyOutcome::Modified => {
-                        self.sync_active_note_after_edit();
-                        true
-                    }
-                    DocumentKeyOutcome::CursorMoved => true,
-                    DocumentKeyOutcome::Copy(s) => {
-                        self.pending_clipboard_out = Some(s);
-                        true
-                    }
-                    DocumentKeyOutcome::Cut(s) => {
-                        self.pending_clipboard_out = Some(s);
-                        self.sync_active_note_after_edit();
-                        true
-                    }
-                    DocumentKeyOutcome::PasteRequested | DocumentKeyOutcome::Ignored => false,
+                0 => {
+                    let dx = input.x - self.last_mouse_x;
+                    let dy = input.y - self.last_mouse_y;
+                    self.last_mouse_x = input.x;
+                    self.last_mouse_y = input.y;
+                    self.graph_ctrl.handle_pointer_move(dx, dy);
+                    true
                 }
-            }
-            _ => false,
+                2 => {
+                    let _ = self.graph_ctrl.handle_pointer_up();
+                    true
+                }
+                3 => {
+                    if input.dy > 0.0 {
+                        self.graph_ctrl.zoom_in();
+                    } else if input.dy < 0.0 {
+                        self.graph_ctrl.zoom_out();
+                    }
+                    true
+                }
+                _ => false,
+            },
+            EngineViewMode::Membrane => match input.kind {
+                1 => {
+                    self.last_mouse_x = input.x;
+                    self.last_mouse_y = input.y;
+                    let hit = self.canvas_ctrl.handle_pointer_down(input.x, input.y);
+                    if let (Some(src), Some(dst)) = (self.canvas_connecting_source.take(), hit.as_ref()) {
+                        if src != *dst {
+                            let _ = self.canvas_ctrl.connect_cards(&src, dst);
+                            let _ = self.canvas_ctrl.save_to_disk();
+                        }
+                    }
+                    true
+                }
+                0 => {
+                    let dx = input.x - self.last_mouse_x;
+                    let dy = input.y - self.last_mouse_y;
+                    self.last_mouse_x = input.x;
+                    self.last_mouse_y = input.y;
+                    self.canvas_ctrl.handle_pointer_move(dx, dy);
+                    true
+                }
+                2 => {
+                    let _ = self.canvas_ctrl.handle_pointer_up();
+                    let _ = self.canvas_ctrl.save_to_disk();
+                    true
+                }
+                3 => {
+                    if input.dy > 0.0 {
+                        self.canvas_ctrl.zoom_in();
+                    } else if input.dy < 0.0 {
+                        self.canvas_ctrl.zoom_out();
+                    }
+                    true
+                }
+                _ => false,
+            },
+            EngineViewMode::Document => match input.kind {
+                0 => {
+                    self.doc_editor.handle_pointer_move(input.x, input.y);
+                    true
+                }
+                1 => {
+                    self.doc_editor.handle_pointer_down(input.x, input.y, shift);
+                    true
+                }
+                3 => {
+                    self.doc_editor.scroll_by(input.dy * 28.0);
+                    true
+                }
+                4 => {
+                    let key_str = match input.button_or_key {
+                        8 => "\u{8}".to_string(),
+                        9 => "\t".to_string(),
+                        13 => "\n".to_string(),
+                        127 => "\u{7f}".to_string(),
+                        0xF700..=0xF72B => {
+                            char::from_u32(input.button_or_key).map(|c| c.to_string()).unwrap_or_default()
+                        }
+                        other => char::from_u32(other).map(|c| c.to_string()).unwrap_or_default(),
+                    };
+                    if key_str.is_empty() {
+                        return false;
+                    }
+                    match self.doc_editor.handle_key_event(&key_str, ctrl, shift, alt) {
+                        DocumentKeyOutcome::Modified => {
+                            self.sync_active_note_after_edit();
+                            true
+                        }
+                        DocumentKeyOutcome::CursorMoved => true,
+                        DocumentKeyOutcome::Copy(s) => {
+                            self.pending_clipboard_out = Some(s);
+                            true
+                        }
+                        DocumentKeyOutcome::Cut(s) => {
+                            self.pending_clipboard_out = Some(s);
+                            self.sync_active_note_after_edit();
+                            true
+                        }
+                        DocumentKeyOutcome::PasteRequested | DocumentKeyOutcome::Ignored => false,
+                    }
+                }
+                _ => false,
+            },
         }
     }
 
@@ -739,6 +1098,18 @@ impl GnosisEngine {
             }
             _ => {}
         }
+    }
+}
+
+fn theme_to_canvas_palette(t: &ThemeColors) -> CanvasPalette {
+    CanvasPalette {
+        background: parse_hex_rgba(&t.background, 255),
+        surface: parse_hex_rgba(&t.surface, 255),
+        border: parse_hex_rgba(&t.border, 255),
+        text_primary: parse_hex_rgba(&t.text_primary, 255),
+        text_secondary: parse_hex_rgba(&t.text_secondary, 255),
+        accent: parse_hex_rgba(&t.accent, 255),
+        grid: parse_hex_rgba(&t.border, 150),
     }
 }
 

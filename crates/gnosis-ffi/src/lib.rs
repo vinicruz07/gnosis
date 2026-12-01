@@ -108,6 +108,33 @@ mod ffi {
         fn send_viewport_text(self: &mut GnosisHost, tab_id: &str, text: &str) -> bool;
         fn take_clipboard_out(self: &mut GnosisHost) -> String;
 
+        fn set_view_mode(self: &mut GnosisHost, mode: &str) -> String;
+        fn view_mode_str(self: &GnosisHost) -> String;
+
+        fn graph_is_sleeping(self: &GnosisHost) -> bool;
+        fn graph_reheat(self: &mut GnosisHost);
+        fn graph_selected_node_id(self: &GnosisHost) -> String;
+        fn graph_add_node(self: &mut GnosisHost) -> String;
+        fn graph_delete_selected(self: &mut GnosisHost) -> bool;
+        fn graph_toggle_hide_orphans(self: &mut GnosisHost) -> bool;
+        fn graph_toggle_hide_unresolved(self: &mut GnosisHost) -> bool;
+        fn graph_unpin_selected(self: &mut GnosisHost) -> bool;
+        fn graph_start_connect(self: &mut GnosisHost) -> bool;
+        fn graph_set_selected_color(self: &mut GnosisHost, hex: &str);
+        fn graph_adjust_selected_radius(self: &mut GnosisHost, delta: f32);
+        fn graph_zoom(self: &mut GnosisHost, delta: f32);
+        fn graph_save_grafo(self: &mut GnosisHost) -> String;
+
+        fn canvas_selected_node_id(self: &GnosisHost) -> String;
+        fn canvas_selected_node_text(self: &GnosisHost) -> String;
+        fn canvas_add_text_card(self: &mut GnosisHost) -> String;
+        fn canvas_add_note_card(self: &mut GnosisHost, path: &str) -> String;
+        fn canvas_delete_selected(self: &mut GnosisHost) -> bool;
+        fn canvas_update_selected_text(self: &mut GnosisHost, new_text: &str) -> bool;
+        fn canvas_start_connect(self: &mut GnosisHost) -> bool;
+        fn canvas_zoom(self: &mut GnosisHost, delta: f32);
+        fn canvas_fit_all(self: &mut GnosisHost);
+
         fn send_viewport_input(
             self: &mut GnosisHost,
             tab_id: &str,
@@ -312,6 +339,102 @@ impl GnosisHost {
 
     pub fn take_clipboard_out(&mut self) -> String {
         self.inner.take_clipboard_out()
+    }
+
+    pub fn set_view_mode(&mut self, mode: &str) -> String {
+        self.inner.set_view_mode(mode).to_string()
+    }
+
+    pub fn view_mode_str(&self) -> String {
+        self.inner.view_mode_str().to_string()
+    }
+
+    pub fn graph_is_sleeping(&self) -> bool {
+        self.inner.graph_is_sleeping()
+    }
+
+    pub fn graph_reheat(&mut self) {
+        self.inner.graph_reheat();
+    }
+
+    pub fn graph_selected_node_id(&self) -> String {
+        self.inner.graph_selected_node_id()
+    }
+
+    pub fn graph_add_node(&mut self) -> String {
+        self.inner.graph_add_node()
+    }
+
+    pub fn graph_delete_selected(&mut self) -> bool {
+        self.inner.graph_delete_selected()
+    }
+
+    pub fn graph_toggle_hide_orphans(&mut self) -> bool {
+        self.inner.graph_toggle_hide_orphans()
+    }
+
+    pub fn graph_toggle_hide_unresolved(&mut self) -> bool {
+        self.inner.graph_toggle_hide_unresolved()
+    }
+
+    pub fn graph_unpin_selected(&mut self) -> bool {
+        self.inner.graph_unpin_selected()
+    }
+
+    pub fn graph_start_connect(&mut self) -> bool {
+        self.inner.graph_start_connect()
+    }
+
+    pub fn graph_set_selected_color(&mut self, hex: &str) {
+        self.inner.graph_set_selected_color(hex);
+    }
+
+    pub fn graph_adjust_selected_radius(&mut self, delta: f32) {
+        self.inner.graph_adjust_selected_radius(delta);
+    }
+
+    pub fn graph_zoom(&mut self, delta: f32) {
+        self.inner.graph_zoom(delta);
+    }
+
+    pub fn graph_save_grafo(&mut self) -> String {
+        self.inner.graph_save_grafo()
+    }
+
+    pub fn canvas_selected_node_id(&self) -> String {
+        self.inner.canvas_selected_node_id()
+    }
+
+    pub fn canvas_selected_node_text(&self) -> String {
+        self.inner.canvas_selected_node_text()
+    }
+
+    pub fn canvas_add_text_card(&mut self) -> String {
+        self.inner.canvas_add_text_card()
+    }
+
+    pub fn canvas_add_note_card(&mut self, path: &str) -> String {
+        self.inner.canvas_add_note_card(path)
+    }
+
+    pub fn canvas_delete_selected(&mut self) -> bool {
+        self.inner.canvas_delete_selected()
+    }
+
+    pub fn canvas_update_selected_text(&mut self, new_text: &str) -> bool {
+        self.inner.canvas_update_selected_text(new_text)
+    }
+
+    pub fn canvas_start_connect(&mut self) -> bool {
+        self.inner.canvas_start_connect()
+    }
+
+    pub fn canvas_zoom(&mut self, delta: f32) {
+        self.inner.canvas_zoom(delta);
+    }
+
+    pub fn canvas_fit_all(&mut self) {
+        self.inner.canvas_fit_all();
     }
 
     pub fn send_viewport_input(&mut self, tab_id: &str, input: ffi::ViewportInput) -> bool {
