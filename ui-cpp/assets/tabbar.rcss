@@ -86,13 +86,11 @@
 }
 
 .ctx-item {
+    display: block;
     height: 28px;
+    line-height: 28px;
     padding: 0 10px;
     border-radius: 5px;
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 8px;
     font-size: 12px;
     cursor: pointer;
 }

@@ -273,6 +273,8 @@ public:
         refresh_tabs();
         refresh_statusbar();
         refresh_huds();
+        refresh_editor_mode_badge();
+        mark_viewport_dirty();
     }
 
     void refresh_sidebar() {
@@ -890,6 +892,20 @@ public:
             || engine_.sticker_modal_is_open()
             || engine_.sync_is_open()
             || !pending_delete_path_.empty();
+    }
+
+    bool is_membrane_edit_open() const {
+        if (!doc_) {
+            return false;
+        }
+        if (auto* bar = doc_->GetElementById("membrane-edit-bar")) {
+            return bar->IsClassSet("open");
+        }
+        return false;
+    }
+
+    bool is_document_mode() const {
+        return std::string(engine_.view_mode_str()) == "document";
     }
 
     void close_all_modals() {
@@ -1556,7 +1572,7 @@ int main(int argc, char* argv[]) {
                 }
                 continue;
             }
-            if (event.type == SDL_EVENT_TEXT_INPUT && shell && !shell->any_modal_open()) {
+            if (event.type == SDL_EVENT_TEXT_INPUT && shell && !shell->any_modal_open() && !shell->is_membrane_edit_open() && shell->is_document_mode()) {
                 if (engine->send_viewport_text(shell->active_tab_id(), event.text.text)) {
                     shell->mark_viewport_dirty();
                     shell->refresh_statusbar();
@@ -1609,7 +1625,11 @@ int main(int argc, char* argv[]) {
                         continue;
                     }
                 }
-                if (shell->any_modal_open()) {
+                if (shell->any_modal_open() || shell->is_membrane_edit_open()) {
+                    RmlSDL::InputEventHandler(context, window, event);
+                    continue;
+                }
+                if (!shell->is_document_mode()) {
                     RmlSDL::InputEventHandler(context, window, event);
                     continue;
                 }

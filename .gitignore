@@ -68,6 +68,9 @@ aleo.md
 /test_vaults/
 /vault/
 /grimorios/
+/grimories/
+/Meu Novo Grimório/
+/Meu Novo Grimorio/
 runtime.json
 app.json
 *.log

@@ -653,6 +653,9 @@ impl GnosisEngine {
                 background-color: {};\n\
                 color: {};\n\
             }}\n\
+            div, span, p, h1, input {{\n\
+                color: {};\n\
+            }}\n\
             .sidebar {{\n\
                 background-color: {};\n\
                 border-right-width: 1px;\n\
@@ -678,6 +681,7 @@ impl GnosisEngine {
             .status-danger {{ color: {}; }}\n",
             t.name,
             t.background,
+            t.text_primary,
             t.text_primary,
             t.sidebar_bg,
             t.border,
@@ -1227,7 +1231,13 @@ impl GnosisEngine {
             .grimoire_mgr
             .active_grimoire()
             .and_then(|g| g.path.parent().map(|p| p.to_path_buf()))
-            .unwrap_or_else(std::env::temp_dir);
+            .filter(|p| {
+                p.file_name()
+                    .and_then(|n| n.to_str())
+                    .map(|n| n.eq_ignore_ascii_case("grimories") || n.eq_ignore_ascii_case("Vaults"))
+                    .unwrap_or(false)
+            })
+            .unwrap_or_else(|| std::path::PathBuf::from("grimories"));
         match self.grimoire_mgr.create_grimoire(&parent_dir, trimmed) {
             Ok(info) => {
                 let path_str = info.path.to_string_lossy().to_string();
