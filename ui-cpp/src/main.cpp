@@ -62,9 +62,12 @@ std::string escape_rml(const std::string& s) {
 }
 
 std::string build_base_layout_rcss() {
-    return R"(
-body {
-    font-family: Segoe UI, Arial, sans-serif;
+#ifdef _WIN32
+    const std::string font_rule = "    font-family: Segoe UI;\n";
+#else
+    const std::string font_rule = "    font-family: DejaVu Sans;\n";
+#endif
+    return "body, div, span, p, h1, input {\n" + font_rule + "}\nbody {\n" + font_rule + R"(
     font-size: 14px;
     width: 100%;
     height: 100%;
@@ -116,7 +119,6 @@ body {
     cursor: text;
 }
 .surface {
-    padding: 12px;
     border-radius: 6px;
 }
 .border-line {
@@ -1328,7 +1330,8 @@ void load_default_fonts() {
 #ifdef _WIN32
     Rml::LoadFontFace("C:/Windows/Fonts/segoeui.ttf");
     Rml::LoadFontFace("C:/Windows/Fonts/segoeuib.ttf");
-    Rml::LoadFontFace("C:/Windows/Fonts/arial.ttf");
+    Rml::LoadFontFace("C:/Windows/Fonts/arial.ttf", true);
+    Rml::LoadFontFace("C:/Windows/Fonts/seguiemj.ttf", true);
 #else
     Rml::LoadFontFace("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf");
     Rml::LoadFontFace("/usr/share/fonts/TTF/DejaVuSans.ttf");

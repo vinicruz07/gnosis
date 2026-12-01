@@ -3,8 +3,10 @@
 #include <RmlUi/Core/Element.h>
 #include <RmlUi/Core/ElementInstancer.h>
 #include <RmlUi/Core/RenderInterface.h>
+#include <RmlUi/Core/Vertex.h>
 #include "gnosis-ffi/src/lib.rs.h"
 
+#include <array>
 #include <cstdint>
 #include <string>
 
@@ -30,6 +32,8 @@ private:
 
     std::string active_tab_id_;
     rust::Vec<std::uint8_t> rgba_buf_;
+    std::array<Rml::Vertex, 4> verts_{};
+    std::array<int, 6> indices_{{0, 1, 2, 0, 2, 3}};
     Rml::TextureHandle texture_ = 0;
     Rml::CompiledGeometryHandle quad_geom_ = 0;
     uint32_t tex_w_ = 0;

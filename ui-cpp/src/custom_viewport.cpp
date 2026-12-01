@@ -89,16 +89,16 @@ void CustomViewportElement::OnRender() {
         const float fw = static_cast<float>(tex_w_);
         const float fh = static_cast<float>(tex_h_);
         const Rml::ColourbPremultiplied white(255, 255, 255, 255);
-        std::array<Rml::Vertex, 4> verts = {{
+        verts_ = {{
             {{0.0f, 0.0f}, white, {0.0f, 0.0f}},
             {{fw, 0.0f}, white, {1.0f, 0.0f}},
             {{fw, fh}, white, {1.0f, 1.0f}},
             {{0.0f, fh}, white, {0.0f, 1.0f}},
         }};
-        std::array<int, 6> indices = {{0, 1, 2, 0, 2, 3}};
+        indices_ = {{0, 1, 2, 0, 2, 3}};
         quad_geom_ = ri->CompileGeometry(
-            Rml::Span<const Rml::Vertex>(verts.data(), verts.size()),
-            Rml::Span<const int>(indices.data(), indices.size())
+            Rml::Span<const Rml::Vertex>(verts_.data(), verts_.size()),
+            Rml::Span<const int>(indices_.data(), indices_.size())
         );
     }
 
