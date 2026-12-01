@@ -1,8 +1,51 @@
 # Rust
-/target
+/target/
+**/target/
 Cargo.lock
 **/*.rs.bk
 *.pdb
+
+# C++ / CMake / Build Artifacts
+build/
+**/build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+*.ninja
+.ninja_deps
+.ninja_log
+
+# Compiled Binaries, Libraries & Packages (Desktop / Mobile)
+*.exe
+*.dll
+*.so
+*.dylib
+*.a
+*.lib
+*.exp
+*.o
+*.obj
+*.apk
+*.aab
+*.msi
+*.dmg
+*.AppImage
+
+# Android / NDK / Signing Keys
+*.keystore
+*.jks
+local.properties
+.gradle/
+
+# Secrets, Certificates & Environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
 
 # Local Notes & Discussion (do not commit)
 discussion.md
@@ -14,25 +57,24 @@ limbo/
 aleo.md
 *.scratch.md
 
+# Local Vaults, Grimorios, Runtime Configs & Logs
+.gnosis/
+**/.gnosis/
+.obsidian/
+**/.obsidian/
+/vault_test/
+/test_vaults/
+/vault/
+/grimorios/
+runtime.json
+app.json
+*.log
+
 # Operating System & IDE
 .DS_Store
 Thumbs.db
 desktop.ini
-
 .idea/
 .vscode/
 *.sublime-project
 *.sublime-workspace
-
-# Environment & Local Secrets
-.env
-.env.*
-!.env.example
-
-# App local runtime cache / test vaults
-/vault_test/
-/test_vaults/
-*.log
-
-# Compiled binaries / Android APK
-*.apk

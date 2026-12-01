@@ -75,6 +75,7 @@ pub struct GnosisEngine {
     pub graph_ctrl: GraphViewController,
     pub canvas_ctrl: CanvasViewController,
     pub last_action_log: String,
+    pub pending_clipboard_out: Option<String>,
 }
 
 impl GnosisEngine {
@@ -178,6 +179,7 @@ impl GnosisEngine {
             graph_ctrl,
             canvas_ctrl: CanvasViewController::new(gnosis_core::CanvasData::default()),
             last_action_log: String::new(),
+            pending_clipboard_out: None,
         }
     }
 
@@ -620,6 +622,49 @@ impl GnosisEngine {
         rw > 0 && rh > 0
     }
 
+    /// Alterna entre Live Preview (`Reading`) e Fonte Bruta (`Edit`) (`Ctrl+E`).
+    pub fn toggle_editor_mode(&mut self) -> String {
+        self.editor_ctrl.mode = self.editor_ctrl.mode.toggle();
+        self.doc_editor.source_mode = self.editor_ctrl.mode.is_source_mode();
+        self.editor_ctrl.mode.label().to_string()
+    }
+
+    /// Retorna o rótulo do modo atual do editor.
+    pub fn editor_mode_label(&self) -> &'static str {
+        self.editor_ctrl.mode.label()
+    }
+
+    /// Retorna `true` se o editor estiver em modo Fonte Bruta.
+    pub fn is_source_mode(&self) -> bool {
+        self.doc_editor.source_mode
+    }
+
+    /// Sincroniza métricas e persiste o conteúdo do `DocumentEditor` no Grimório ativo.
+    fn sync_active_note_after_edit(&mut self) {
+        let content = self.doc_editor.text();
+        self.state.active_note_content = content.clone();
+        if let Some(active_path) = self.state.active_note_path.clone() {
+            if self.grimoire_mgr.active_grimoire().is_some() {
+                let _ = self.grimoire_mgr.write_entry_text(&active_path, &content);
+            }
+        }
+    }
+
+    /// Insere texto UTF-8 (via `SDL_EVENT_TEXT_INPUT` ou `Ctrl+V`) no `DocumentEditor`.
+    pub fn send_viewport_text(&mut self, _tab_id: &str, text: &str) -> bool {
+        if text.is_empty() {
+            return false;
+        }
+        self.doc_editor.insert_text(text);
+        self.sync_active_note_after_edit();
+        true
+    }
+
+    /// Consome texto copiado/recortado pendente para envio ao clipboard do sistema operacional.
+    pub fn take_clipboard_out(&mut self) -> String {
+        self.pending_clipboard_out.take().unwrap_or_default()
+    }
+
     /// Despacha eventos normalizados de mouse/teclado/scroll do `CustomViewport` para o Rust.
     pub fn send_viewport_input(&mut self, _tab_id: &str, input: EngineViewportInput) -> bool {
         let shift = (input.modifiers & 1) != 0;
@@ -643,13 +688,36 @@ impl GnosisEngine {
                 true
             }
             4 => {
-                // KeyDown (ASCII básico quando aplicável)
-                if let Some(ch) = char::from_u32(input.button_or_key) {
-                    let s = ch.to_string();
-                    let outcome = self.doc_editor.handle_key_event(&s, ctrl, shift, alt);
-                    !matches!(outcome, DocumentKeyOutcome::Ignored)
-                } else {
-                    false
+                // KeyDown
+                let key_str = match input.button_or_key {
+                    8 => "\u{8}".to_string(),
+                    9 => "\t".to_string(),
+                    13 => "\n".to_string(),
+                    127 => "\u{7f}".to_string(),
+                    0xF700..=0xF72B => {
+                        char::from_u32(input.button_or_key).map(|c| c.to_string()).unwrap_or_default()
+                    }
+                    other => char::from_u32(other).map(|c| c.to_string()).unwrap_or_default(),
+                };
+                if key_str.is_empty() {
+                    return false;
+                }
+                match self.doc_editor.handle_key_event(&key_str, ctrl, shift, alt) {
+                    DocumentKeyOutcome::Modified => {
+                        self.sync_active_note_after_edit();
+                        true
+                    }
+                    DocumentKeyOutcome::CursorMoved => true,
+                    DocumentKeyOutcome::Copy(s) => {
+                        self.pending_clipboard_out = Some(s);
+                        true
+                    }
+                    DocumentKeyOutcome::Cut(s) => {
+                        self.pending_clipboard_out = Some(s);
+                        self.sync_active_note_after_edit();
+                        true
+                    }
+                    DocumentKeyOutcome::PasteRequested | DocumentKeyOutcome::Ignored => false,
                 }
             }
             _ => false,

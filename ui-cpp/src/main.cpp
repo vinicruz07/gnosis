@@ -11,6 +11,7 @@
 #include <RmlUi/Core.h>
 #include <RmlUi_Platform_SDL.h>
 #include <RmlUi_Renderer_SDL.h>
+#include "custom_viewport.hpp"
 #include "gnosis-ffi/src/lib.rs.h"
 
 #include <algorithm>
@@ -91,11 +92,28 @@ body {
 }
 .editor-host {
     flex: 1;
-    padding: 24px;
+    padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    overflow-y: auto;
+    overflow: hidden;
+}
+.editor-header {
+    height: 36px;
+    padding: 0 16px;
+    border-bottom-width: 1px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    font-size: 13px;
+    font-weight: bold;
+}
+.viewport-surface {
+    flex: 1;
+    width: 100%;
+    height: 100%;
+    cursor: text;
 }
 .surface {
     padding: 12px;
@@ -165,7 +183,43 @@ public:
     void cycle_theme() {
         engine_.cycle_theme();
         apply_theme();
+        mark_viewport_dirty();
         refresh_statusbar();
+    }
+
+    void toggle_editor_mode() {
+        engine_.toggle_editor_mode();
+        refresh_editor_mode_badge();
+        mark_viewport_dirty();
+    }
+
+    void mark_viewport_dirty() {
+        if (auto* vp = viewport()) {
+            vp->mark_dirty();
+        }
+    }
+
+    gnosis_ui::CustomViewportElement* viewport() const {
+        if (!doc_) {
+            return nullptr;
+        }
+        return dynamic_cast<gnosis_ui::CustomViewportElement*>(doc_->GetElementById("main-viewport"));
+    }
+
+    std::string active_tab_id() const {
+        return active_tab_id_;
+    }
+
+    void refresh_editor_mode_badge() {
+        if (!doc_) {
+            return;
+        }
+        if (auto* btn = doc_->GetElementById("btn-editor-mode")) {
+            const std::string label = engine_.is_source_mode()
+                ? "Fonte Bruta (Ctrl+E)"
+                : "Live Preview (Ctrl+E)";
+            btn->SetInnerRML(label);
+        }
     }
 
     void refresh_all() {
@@ -275,6 +329,7 @@ public:
         for (const auto& tab : tabs) {
             if (tab.is_active) {
                 active_title = std::string(tab.title);
+                active_tab_id_ = std::string(tab.id);
             }
             auto el = doc_->CreateElement("div");
             if (!el) {
@@ -324,6 +379,11 @@ public:
         if (auto* title_el = doc_->GetElementById("active-note-title")) {
             title_el->SetInnerRML(escape_rml(active_title));
         }
+        if (auto* vp = viewport()) {
+            vp->set_active_tab_id(active_tab_id_);
+            vp->mark_dirty();
+        }
+        refresh_editor_mode_badge();
     }
 
     void refresh_statusbar() {
@@ -392,6 +452,9 @@ private:
         });
         bind_click("status-theme", [this](Rml::Event&) {
             cycle_theme();
+        });
+        bind_click("btn-editor-mode", [this](Rml::Event&) {
+            toggle_editor_mode();
         });
 
         // Fecha menu de contexto ao clicar em qualquer outro lugar do app
@@ -533,6 +596,7 @@ private:
     std::string ctx_target_name_;
     std::string ctx_folder_prefix_;
     std::string pending_delete_path_;
+    std::string active_tab_id_;
     bool dont_ask_again_ = false;
 
     std::vector<std::unique_ptr<LambdaListener>> static_listeners_;
@@ -587,7 +651,7 @@ int main(int argc, char* argv[]) {
     const std::string renderer_pref = resolve_requested_renderer(argc, argv, *engine);
     const std::string asset_dir = resolve_asset_dir();
 
-    // Modo headless para validacao de Shell, Abas, Contexto e RCSS em CI
+    // Modo headless para validacao de Shell, Abas, CustomViewport e DocumentEditor em CI
     if (SDL_GetEnvironmentVariable(SDL_GetEnvironment(), "GNOSIS_HEADLESS") != nullptr) {
         const size_t initial_tabs = engine->list_tabs().size();
         const size_t initial_tree = engine->visible_tree_items().size();
@@ -597,13 +661,22 @@ int main(int argc, char* argv[]) {
         const bool split_on = engine->toggle_split_view();
         const std::string rml = read_text_file(asset_dir + "/app.rml");
 
+        rust::Vec<std::uint8_t> rgba;
+        const std::string tab_id = initial_tabs > 0 ? std::string(engine->list_tabs()[0].id) : "";
+        const bool rendered = engine->render_software_viewport(tab_id, 640, 360, 0.016f, rgba);
+        engine->toggle_editor_mode();
+        const bool source_on = engine->is_source_mode();
+        engine->toggle_editor_mode();
+
         std::cout << "[Gnosis C++ Shell] Vault: " << vault_name
                   << " | Tabs: " << initial_tabs
                   << " | Tree items: " << initial_tree << "\n";
         std::cout << "[Gnosis C++ Shell] Sidebar toggle: " << (collapsed ? "ok" : "fail")
                   << " | SplitView: " << (split_on ? "on" : "off")
                   << " | app.rml: " << rml.size() << " bytes\n";
-        return (!rml.empty() && initial_tabs > 0 && initial_tree > 0) ? 0 : 1;
+        std::cout << "[Gnosis C++ Viewport] Render RGBA8: " << (rendered ? rgba.size() : 0)
+                  << " bytes | Ctrl+E SourceMode: " << (source_on ? "ok" : "fail") << "\n";
+        return (!rml.empty() && initial_tabs > 0 && initial_tree > 0 && rendered && source_on) ? 0 : 1;
     }
 
     if (!SDL_Init(SDL_INIT_VIDEO)) {
@@ -642,6 +715,10 @@ int main(int argc, char* argv[]) {
     Rml::Initialise();
     load_default_fonts();
 
+    gnosis_ui::CustomViewportElement::set_shared_host(&(*engine));
+    gnosis_ui::CustomViewportInstancer viewport_instancer;
+    Rml::Factory::RegisterElementInstancer("gnosis-viewport", &viewport_instancer);
+
     int win_w = 1280;
     int win_h = 800;
     SDL_GetWindowSizeInPixels(window, &win_w, &win_h);
@@ -661,6 +738,8 @@ int main(int argc, char* argv[]) {
         doc->Show();
     }
 
+    SDL_StartTextInput(window);
+
     bool running = true;
     SDL_Event event;
     while (running) {
@@ -669,11 +748,72 @@ int main(int argc, char* argv[]) {
                 running = false;
                 break;
             }
-            if (event.type == SDL_EVENT_KEY_DOWN) {
+            if (event.type == SDL_EVENT_TEXT_INPUT && shell) {
+                if (engine->send_viewport_text(shell->active_tab_id(), event.text.text)) {
+                    shell->mark_viewport_dirty();
+                    shell->refresh_statusbar();
+                }
+                continue;
+            }
+            if (event.type == SDL_EVENT_KEY_DOWN && shell) {
                 const bool ctrl = (event.key.mod & SDL_KMOD_CTRL) != 0;
                 const bool shift = (event.key.mod & SDL_KMOD_SHIFT) != 0;
-                if (ctrl && shift && event.key.key == SDLK_T && shell) {
+                const bool alt = (event.key.mod & SDL_KMOD_ALT) != 0;
+                if (ctrl && shift && event.key.key == SDLK_T) {
                     shell->cycle_theme();
+                    continue;
+                }
+                if (ctrl && event.key.key == SDLK_E) {
+                    shell->toggle_editor_mode();
+                    continue;
+                }
+                if (ctrl && event.key.key == SDLK_V) {
+                    if (char* clip = SDL_GetClipboardText()) {
+                        if (engine->send_viewport_text(shell->active_tab_id(), clip)) {
+                            shell->mark_viewport_dirty();
+                            shell->refresh_statusbar();
+                        }
+                        SDL_free(clip);
+                    }
+                    continue;
+                }
+
+                uint32_t mapped_key = 0;
+                switch (event.key.key) {
+                    case SDLK_BACKSPACE: mapped_key = 8; break;
+                    case SDLK_TAB: mapped_key = 9; break;
+                    case SDLK_RETURN:
+                    case SDLK_KP_ENTER: mapped_key = 13; break;
+                    case SDLK_DELETE: mapped_key = 127; break;
+                    case SDLK_UP: mapped_key = 0xF700; break;
+                    case SDLK_DOWN: mapped_key = 0xF701; break;
+                    case SDLK_LEFT: mapped_key = 0xF702; break;
+                    case SDLK_RIGHT: mapped_key = 0xF703; break;
+                    case SDLK_HOME: mapped_key = 0xF729; break;
+                    case SDLK_END: mapped_key = 0xF72B; break;
+                    default:
+                        if (ctrl && event.key.key >= SDLK_A && event.key.key <= SDLK_Z) {
+                            mapped_key = static_cast<uint32_t>('a' + (event.key.key - SDLK_A));
+                        }
+                        break;
+                }
+
+                if (mapped_key != 0) {
+                    uint8_t mods = 0;
+                    if (shift) mods |= 1;
+                    if (ctrl) mods |= 2;
+                    if (alt) mods |= 4;
+                    if (engine->send_viewport_input(
+                            shell->active_tab_id(),
+                            gnosis::ViewportInput{4, 0.0f, 0.0f, 0.0f, 0.0f, mapped_key, mods}
+                        )) {
+                        const std::string clip_out(engine->take_clipboard_out());
+                        if (!clip_out.empty()) {
+                            SDL_SetClipboardText(clip_out.c_str());
+                        }
+                        shell->mark_viewport_dirty();
+                        shell->refresh_statusbar();
+                    }
                     continue;
                 }
             }

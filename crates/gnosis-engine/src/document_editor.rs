@@ -57,6 +57,7 @@ pub struct DocumentEditor {
     pub viewport_h: f32,
     pub padding: f32,
     pub cursor_visible: bool,
+    pub source_mode: bool,
     undo_stack: Vec<String>,
     redo_stack: Vec<String>,
 }
@@ -87,6 +88,7 @@ impl DocumentEditor {
             viewport_h: 600.0,
             padding: 28.0,
             cursor_visible: true,
+            source_mode: false,
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
         }
@@ -388,6 +390,15 @@ impl DocumentEditor {
         rb.push_default(StyleProperty::FontSize(base_size));
         rb.push_default(StyleProperty::Brush(theme.text_primary));
         rb.push_default(StyleProperty::LineHeight(parley::LineHeight::FontSizeRelative(1.45)));
+
+        if self.source_mode {
+            rb.push_default(StyleProperty::FontFamily(GenericFamily::Monospace.into()));
+            rb.build_into(&mut self.rich_layout, full_text);
+            self.rich_layout.break_all_lines(Some(text_w));
+            self.rich_layout
+                .align(Alignment::Start, AlignmentOptions::default());
+            return;
+        }
 
         let mut in_code_fence = false;
         let mut offset = 0usize;

@@ -69,6 +69,7 @@ FetchContent_MakeAvailable(RmlUi)
 
 add_executable(gnosis_ui
     src/main.cpp
+    src/custom_viewport.cpp
     src/rml_sdl_renderer.cpp
     "${rmlui_SOURCE_DIR}/Backends/RmlUi_Platform_SDL.cpp"
 )

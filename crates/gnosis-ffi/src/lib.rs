@@ -102,6 +102,12 @@ mod ffi {
             out_rgba: &mut Vec<u8>,
         ) -> bool;
 
+        fn toggle_editor_mode(self: &mut GnosisHost) -> String;
+        fn editor_mode_label(self: &GnosisHost) -> String;
+        fn is_source_mode(self: &GnosisHost) -> bool;
+        fn send_viewport_text(self: &mut GnosisHost, tab_id: &str, text: &str) -> bool;
+        fn take_clipboard_out(self: &mut GnosisHost) -> String;
+
         fn send_viewport_input(
             self: &mut GnosisHost,
             tab_id: &str,
@@ -286,6 +292,26 @@ impl GnosisHost {
     ) -> bool {
         self.inner
             .render_software_viewport(tab_id, width, height, dt_secs, out_rgba)
+    }
+
+    pub fn toggle_editor_mode(&mut self) -> String {
+        self.inner.toggle_editor_mode()
+    }
+
+    pub fn editor_mode_label(&self) -> String {
+        self.inner.editor_mode_label().to_string()
+    }
+
+    pub fn is_source_mode(&self) -> bool {
+        self.inner.is_source_mode()
+    }
+
+    pub fn send_viewport_text(&mut self, tab_id: &str, text: &str) -> bool {
+        self.inner.send_viewport_text(tab_id, text)
+    }
+
+    pub fn take_clipboard_out(&mut self) -> String {
+        self.inner.take_clipboard_out()
     }
 
     pub fn send_viewport_input(&mut self, tab_id: &str, input: ffi::ViewportInput) -> bool {

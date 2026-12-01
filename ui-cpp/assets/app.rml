@@ -36,13 +36,13 @@
                 <span id="btn-split-view" class="icon-btn surface" title="Dividir Tela">||</span>
             </div>
 
-            <!-- Conteudo do Editor / Viewport -->
+            <!-- Conteudo do Editor / CustomViewport -->
             <div id="editor-host" class="editor-host">
-                <div class="surface">
-                    <h1 id="active-note-title" class="accent">Gnosis Shell</h1>
-                    <p class="text-secondary">Core: 100% Safe Rust (cxx) | UI: C++ SDL3 + RmlUi</p>
-                    <p id="status-hint" class="text-muted">Clique com o botao direito na Sidebar para abrir o Menu de Contexto. Pressione Ctrl+Shift+T para alternar temas.</p>
+                <div class="editor-header border-line">
+                    <span id="active-note-title" class="accent">Gnosis Shell</span>
+                    <span id="btn-editor-mode" class="status-pill surface text-secondary">Live Preview (Ctrl+E)</span>
                 </div>
+                <gnosis-viewport id="main-viewport" class="viewport-surface"></gnosis-viewport>
             </div>
         </div>
     </div>
